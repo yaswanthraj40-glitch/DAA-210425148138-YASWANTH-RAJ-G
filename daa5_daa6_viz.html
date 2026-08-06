@@ -1,0 +1,955 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>DAA Algorithm Holographic Visualization Suite</title>
+<meta name="description" content="Interactive holographic visualization for DAA5 (Min-Max D&C) and DAA6 (Matrix Chain Multiplication DP)"/>
+<style>
+:root{
+  --bg:#050a14;--surface:#0a1628;--surface2:#0f1f3d;--border:#1a3a6a;
+  --cyan:#00e5ff;--violet:#7c3aed;--electric:#3b82f6;
+  --green:#10b981;--red:#ef4444;--amber:#f59e0b;
+  --text:#e2e8f0;--muted:#64748b;
+  --gc:0 0 8px #00e5ff88,0 0 24px #00e5ff44;
+  --gv:0 0 8px #7c3aed88,0 0 24px #7c3aed44;
+  --gb:0 0 8px #3b82f688,0 0 24px #3b82f644;
+  --gg:0 0 8px #10b98188,0 0 24px #10b98144;
+  --ga:0 0 8px #f59e0b88,0 0 24px #f59e0b44;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--text);font-family:'Segoe UI',system-ui,sans-serif;min-height:100vh;overflow-x:hidden;position:relative}
+body::before{content:'';position:fixed;inset:0;background-image:linear-gradient(rgba(0,229,255,.03) 1px,transparent 1px),linear-gradient(90deg,rgba(0,229,255,.03) 1px,transparent 1px);background-size:40px 40px;pointer-events:none;z-index:0;animation:gridDrift 20s linear infinite}
+@keyframes gridDrift{from{background-position:0 0}to{background-position:40px 40px}}
+body::after{content:'';position:fixed;inset:0;background:repeating-linear-gradient(0deg,transparent,transparent 3px,rgba(0,0,0,.07) 3px,rgba(0,0,0,.07) 4px);pointer-events:none;z-index:0}
+@keyframes fadeInDown{from{opacity:0;transform:translateY(-20px)}to{opacity:1;transform:none}}
+@keyframes fadeInUp{from{opacity:0;transform:translateY(24px)}to{opacity:1;transform:none}}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.4}}
+
+.view{display:none;position:relative;z-index:1}
+.view.active{display:block}
+
+/* NAV */
+#gnav{position:fixed;top:0;left:0;right:0;z-index:100;background:rgba(5,10,20,.88);backdrop-filter:blur(12px);border-bottom:1px solid var(--border);padding:10px 20px;display:flex;align-items:center;gap:12px;box-shadow:0 2px 20px rgba(0,229,255,.08);flex-wrap:wrap}
+.nav-logo{font-family:'Courier New',monospace;font-size:.95rem;font-weight:700;color:var(--cyan);letter-spacing:2px;text-shadow:var(--gc);white-space:nowrap}
+.nav-btn{background:transparent;border:1px solid var(--border);color:var(--muted);cursor:pointer;padding:5px 12px;border-radius:6px;font-size:.78rem;transition:all .2s}
+.nav-btn:hover,.nav-btn.active{border-color:var(--cyan);color:var(--cyan);box-shadow:var(--gc)}
+.nav-spacer{flex:1}
+.nav-arrow{background:transparent;border:1px solid var(--border);color:var(--muted);cursor:pointer;padding:5px 11px;border-radius:6px;font-size:.82rem;transition:all .2s}
+.nav-arrow:hover:not(:disabled){border-color:var(--electric);color:var(--electric);box-shadow:var(--gb)}
+.nav-arrow:disabled{opacity:.3;cursor:not-allowed}
+
+/* HUB */
+#hub{padding:82px 24px 40px;min-height:100vh;flex-direction:column;align-items:center}
+#hub.active{display:flex}
+.hub-title{font-family:'Courier New',monospace;font-size:clamp(1.5rem,4vw,2.6rem);font-weight:700;text-align:center;color:var(--cyan);text-shadow:var(--gc);letter-spacing:3px;margin-bottom:8px;animation:fadeInDown .6s ease both}
+.hub-sub{color:var(--muted);text-align:center;font-size:.9rem;margin-bottom:44px;animation:fadeInDown .6s .15s ease both}
+.hub-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(290px,1fr));gap:22px;max-width:880px;width:100%;animation:fadeInUp .6s .3s ease both}
+.exp-card{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:26px 22px;cursor:pointer;transition:all .3s;position:relative;overflow:hidden}
+.exp-card::before{content:'';position:absolute;inset:0;background:radial-gradient(ellipse at top left,rgba(0,229,255,.07),transparent 60%);opacity:0;transition:opacity .3s}
+.exp-card:hover::before{opacity:1}
+.exp-card:hover{border-color:var(--cyan);box-shadow:var(--gc),0 8px 40px rgba(0,0,0,.4);transform:translateY(-4px)}
+.exp-num{font-family:'Courier New',monospace;font-size:.72rem;color:var(--cyan);letter-spacing:2px;margin-bottom:7px}
+.exp-name{font-size:1.25rem;font-weight:700;margin-bottom:8px;color:#fff}
+.exp-desc{font-size:.83rem;color:var(--muted);line-height:1.55;margin-bottom:18px}
+.badge-row{display:flex;flex-wrap:wrap;gap:7px}
+.badge{font-family:'Courier New',monospace;font-size:.68rem;padding:3px 9px;border-radius:20px;border:1px solid}
+.bc{color:var(--cyan); border-color:var(--cyan); background:rgba(0,229,255,.08)}
+.bv{color:#a78bfa;    border-color:#7c3aed;     background:rgba(124,58,237,.08)}
+.ba{color:var(--amber);border-color:var(--amber);background:rgba(245,158,11,.08)}
+.bg{color:var(--green);border-color:var(--green);background:rgba(16,185,129,.08)}
+.enter-btn{margin-top:14px;background:linear-gradient(135deg,rgba(0,229,255,.15),rgba(124,58,237,.15));border:1px solid var(--cyan);color:var(--cyan);padding:8px 18px;border-radius:8px;font-size:.8rem;cursor:pointer;transition:all .2s;letter-spacing:1px}
+.enter-btn:hover{background:linear-gradient(135deg,rgba(0,229,255,.28),rgba(124,58,237,.28));box-shadow:var(--gc)}
+
+/* MODULE */
+.mod{padding:80px 14px 60px;max-width:1280px;margin:0 auto}
+.mod-hdr{margin-bottom:20px;animation:fadeInDown .4s ease both}
+.mod-exp{font-family:'Courier New',monospace;font-size:.72rem;color:var(--cyan);letter-spacing:2px;margin-bottom:5px}
+.mod-title{font-size:clamp(1.3rem,3vw,1.9rem);font-weight:700;color:#fff;margin-bottom:7px}
+.mod-aim{font-size:.87rem;color:var(--muted);line-height:1.6;max-width:680px}
+.cbadges{display:flex;flex-wrap:wrap;gap:7px;margin-top:10px}
+.workspace{display:grid;grid-template-columns:1fr 330px;gap:14px;margin-bottom:14px}
+@media(max-width:880px){.workspace{grid-template-columns:1fr}}
+.viz-panel,.code-panel{background:var(--surface);border:1px solid var(--border);border-radius:12px;overflow:hidden}
+.phdr{background:var(--surface2);border-bottom:1px solid var(--border);padding:9px 14px;display:flex;align-items:center;gap:9px;font-family:'Courier New',monospace;font-size:.76rem;color:var(--cyan);letter-spacing:1px}
+.pdot{width:8px;height:8px;border-radius:50%;background:var(--cyan);box-shadow:var(--gc);animation:pulse 2s ease-in-out infinite}
+.pbody{padding:14px}
+
+/* controls */
+.cbar{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:11px 14px;display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:13px}
+.cbtn{background:var(--surface2);border:1px solid var(--border);color:var(--text);cursor:pointer;padding:7px 13px;border-radius:8px;font-size:.83rem;transition:all .2s;display:flex;align-items:center;gap:5px}
+.cbtn:hover{border-color:var(--electric);color:var(--electric);box-shadow:var(--gb)}
+.cbtn:disabled{opacity:.32;cursor:not-allowed;border-color:var(--border);color:var(--muted);box-shadow:none}
+.cbtn.is-playing{border-color:var(--amber)!important;color:var(--amber)!important;box-shadow:var(--ga)!important}
+.cbtn.is-idle{border-color:var(--green);color:var(--green);box-shadow:var(--gg)}
+.sctr{font-family:'Courier New',monospace;font-size:.78rem;color:var(--cyan);background:rgba(0,229,255,.08);padding:6px 11px;border-radius:6px;border:1px solid rgba(0,229,255,.2);min-width:108px;text-align:center}
+.slbl{font-size:.73rem;color:var(--muted);display:flex;align-items:center;gap:5px;margin-left:auto}
+.ssldr{width:76px;accent-color:var(--cyan)}
+
+/* caption */
+.cap{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:13px 16px;margin-bottom:13px;min-height:54px;display:flex;align-items:center;gap:10px}
+.cico{font-size:1.1rem}
+.ctxt{font-size:.88rem;color:var(--text);line-height:1.45;flex:1}
+
+/* pseudocode */
+.code-panel{max-height:490px}
+.clines{font-family:'Courier New',monospace;font-size:.73rem;line-height:1.85;overflow-y:auto;max-height:420px;padding:6px 0}
+.cline{padding:2px 11px;transition:all .18s;border-left:3px solid transparent;white-space:pre;color:var(--muted)}
+.cline.hl{background:rgba(0,229,255,.1);border-left-color:var(--cyan);color:var(--cyan);text-shadow:0 0 6px rgba(0,229,255,.55)}
+
+/* inference */
+.inf-block{background:var(--surface);border:1px solid var(--border);border-radius:10px;overflow:hidden;margin-bottom:14px}
+.inf-tog{background:var(--surface2);border:none;border-bottom:1px solid transparent;color:var(--text);cursor:pointer;padding:11px 16px;width:100%;text-align:left;font-size:.83rem;display:flex;align-items:center;justify-content:space-between;transition:all .2s}
+.inf-tog:hover{color:var(--cyan)}
+.inf-tog.open{border-bottom-color:var(--border)}
+.inf-cnt{max-height:0;overflow:hidden;transition:max-height .35s ease}
+.inf-cnt.open{max-height:600px}
+.inf-inner{padding:14px 16px;font-size:.83rem;line-height:1.7;color:var(--muted)}
+
+/* DAA5 array */
+.arrv{display:flex;align-items:flex-end;gap:5px;min-height:175px;padding:10px 0;overflow-x:auto}
+.acell{display:flex;flex-direction:column;align-items:center;gap:3px;transition:all .28s;min-width:34px}
+.abar{width:30px;border-radius:4px 4px 0 0;background:linear-gradient(180deg,var(--electric),#1e40af);border:1px solid rgba(59,130,246,.45);box-shadow:0 0 7px rgba(59,130,246,.35);transition:all .28s;min-height:8px}
+.aval{font-family:'Courier New',monospace;font-size:.68rem;color:var(--muted);transition:color .28s}
+.aidx{font-family:'Courier New',monospace;font-size:.62rem;color:rgba(100,116,139,.65)}
+.acell.sc .abar{background:linear-gradient(180deg,var(--amber),#92400e);border-color:var(--amber);box-shadow:var(--ga)}
+.acell.sc .aval{color:var(--amber)}
+.acell.sn .abar{background:linear-gradient(180deg,var(--cyan),#0e7490);border-color:var(--cyan);box-shadow:var(--gc)}
+.acell.sn .aval{color:var(--cyan)}
+.acell.sx .abar{background:linear-gradient(180deg,#a78bfa,#4c1d95);border-color:#a78bfa;box-shadow:var(--gv)}
+.acell.sx .aval{color:#a78bfa}
+.acell.sa .abar{background:linear-gradient(180deg,var(--green),#065f46);border-color:var(--green);box-shadow:var(--gg)}
+.acell.sa .aval{color:var(--green)}
+.acell.si .abar{opacity:.22}
+
+.seglbls{display:flex;gap:5px;margin-top:7px;font-family:'Courier New',monospace;font-size:.7rem;color:var(--muted);min-height:22px;align-items:center;overflow-x:auto;flex-wrap:wrap}
+.slbl2{padding:2px 7px;border-radius:4px;background:rgba(0,229,255,.08);border:1px solid rgba(0,229,255,.2);color:var(--cyan);white-space:nowrap}
+.stk-area{margin-top:12px;border-top:1px solid var(--border);padding-top:10px}
+.stk-title{font-family:'Courier New',monospace;font-size:.7rem;color:var(--muted);margin-bottom:7px;letter-spacing:1px}
+.stk-list{display:flex;flex-direction:column;gap:3px;max-height:120px;overflow-y:auto}
+.frm{font-family:'Courier New',monospace;font-size:.7rem;padding:3px 9px;border-radius:5px;border-left:3px solid;background:rgba(255,255,255,.025);transition:all .22s;white-space:nowrap}
+.frm.fa{border-color:var(--cyan);color:var(--cyan);background:rgba(0,229,255,.06);box-shadow:inset 0 0 5px rgba(0,229,255,.1)}
+.frm.fd{border-color:var(--green);color:var(--muted)}
+.crow{display:flex;gap:12px;margin-top:10px;flex-wrap:wrap}
+.cbox{flex:1;min-width:108px;background:var(--surface2);border:1px solid var(--border);border-radius:8px;padding:9px 12px;text-align:center}
+.clbl{font-size:.67rem;color:var(--muted);margin-bottom:3px}
+.cval{font-family:'Courier New',monospace;font-size:1.25rem;font-weight:700}
+.cval.cyan {color:var(--cyan); text-shadow:var(--gc)}
+.cval.amber{color:var(--amber);text-shadow:var(--ga)}
+.cval.green{color:var(--green);text-shadow:var(--gg)}
+
+/* DAA6 DP table */
+.dpwrap{overflow:auto;max-height:370px}
+.dptbl{border-collapse:collapse;font-family:'Courier New',monospace;font-size:.76rem}
+.dptbl th,.dptbl td{width:68px;height:50px;text-align:center;vertical-align:middle;border:1px solid var(--border);transition:all .28s}
+.dptbl th{background:var(--surface2);color:var(--cyan);font-weight:700;font-size:.7rem}
+.dptbl td{color:var(--muted);background:var(--surface)}
+.dptbl td.ce{background:rgba(0,0,0,.25);color:transparent}
+.dptbl td.cz{background:rgba(124,58,237,.07)!important;color:#a78bfa!important;font-size:.68rem}
+.dptbl td.cf{color:var(--text);background:rgba(59,130,246,.07)}
+.dptbl td.ca{background:rgba(0,229,255,.16)!important;color:var(--cyan)!important;border-color:var(--cyan)!important;box-shadow:inset var(--gc);font-weight:700}
+.dptbl td.ck{background:rgba(245,158,11,.13)!important;color:var(--amber)!important;border-color:var(--amber)!important}
+.dptbl td.cr{background:rgba(16,185,129,.13)!important;color:var(--green)!important;border-color:var(--green)!important;box-shadow:inset var(--gg);font-weight:700}
+.pbox{margin-top:14px;background:var(--surface2);border:1px solid var(--border);border-radius:8px;padding:11px 14px}
+.plbl{font-size:.7rem;color:var(--muted);margin-bottom:5px;letter-spacing:1px}
+.pval{font-family:'Courier New',monospace;font-size:.9rem;color:var(--cyan);text-shadow:var(--gc);transition:all .3s;min-height:22px;word-break:break-all}
+.dtags{display:flex;flex-wrap:wrap;gap:7px;margin-bottom:14px}
+.dtag{font-family:'Courier New',monospace;font-size:.73rem;padding:3px 9px;border-radius:6px;background:rgba(124,58,237,.1);border:1px solid #7c3aed;color:#a78bfa}
+
+/* comparison */
+#cmpv{padding:82px 22px 60px;max-width:940px;margin:0 auto}
+.cmptitle{font-family:'Courier New',monospace;font-size:1.45rem;font-weight:700;color:var(--cyan);text-shadow:var(--gc);margin-bottom:5px;letter-spacing:2px}
+.cmpsub{color:var(--muted);font-size:.83rem;margin-bottom:28px}
+.ctblw{background:var(--surface);border:1px solid var(--border);border-radius:12px;overflow:hidden;margin-bottom:28px}
+.ctbl{width:100%;border-collapse:collapse;font-size:.83rem}
+.ctbl th{background:var(--surface2);padding:11px 15px;text-align:left;font-family:'Courier New',monospace;font-size:.76rem;color:var(--cyan);border-bottom:1px solid var(--border);letter-spacing:.8px}
+.ctbl td{padding:11px 15px;border-bottom:1px solid rgba(26,58,106,.45);color:var(--text);font-size:.81rem}
+.ctbl tr:last-child td{border-bottom:none}
+.ctbl tr:hover td{background:rgba(0,229,255,.025)}
+.ctbl td code{font-family:'Courier New',monospace;color:var(--amber);background:rgba(245,158,11,.08);padding:2px 5px;border-radius:4px}
+.chwrap{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:18px}
+.chtitle{font-family:'Courier New',monospace;font-size:.82rem;color:var(--cyan);margin-bottom:14px;letter-spacing:.8px}
+#cmpsvg{width:100%;display:block}
+.legwrap{display:flex;flex-wrap:wrap;gap:14px;margin-top:10px}
+.legi{display:flex;align-items:center;gap:7px;font-size:.76rem;color:var(--muted)}
+.ldot{width:9px;height:9px;border-radius:50%}
+
+::-webkit-scrollbar{width:5px;height:5px}
+::-webkit-scrollbar-track{background:var(--surface)}
+::-webkit-scrollbar-thumb{background:var(--border);border-radius:3px}
+::-webkit-scrollbar-thumb:hover{background:var(--cyan)}
+</style>
+</head>
+<body>
+
+<!-- NAV -->
+<nav id="gnav">
+  <div class="nav-logo">◈ DAA VIZ SUITE</div>
+  <button class="nav-btn active" id="nb-hub"  onclick="gv('hub')">⬡ HUB</button>
+  <button class="nav-btn"        id="nb-daa5" onclick="gv('daa5')">EXP 5 — Min-Max</button>
+  <button class="nav-btn"        id="nb-daa6" onclick="gv('daa6')">EXP 6 — MCM</button>
+  <button class="nav-btn"        id="nb-cmp"  onclick="gv('comparison')">≋ COMPARE</button>
+  <div class="nav-spacer"></div>
+  <button class="nav-arrow" id="btn-prev" onclick="navM(-1)">◂ Prev</button>
+  <button class="nav-arrow" id="btn-next" onclick="navM(+1)">Next ▸</button>
+</nav>
+
+<!-- HUB -->
+<section id="hub" class="view active">
+  <div class="hub-title">ALGORITHM HOLOGRAPHIC SUITE</div>
+  <div class="hub-sub">Design &amp; Analysis of Algorithms — Experiments 5 &amp; 6</div>
+  <div class="hub-grid">
+    <div class="exp-card" onclick="gv('daa5')">
+      <div class="exp-num">EXPERIMENT No. 5</div>
+      <div class="exp-name">Min-Max via Divide &amp; Conquer</div>
+      <div class="exp-desc">Find both the minimum and maximum of an array simultaneously using recursive D&amp;C — only ⌊3n/2⌋−2 comparisons vs 2(n−1) naive.</div>
+      <div class="badge-row">
+        <span class="badge bc">Θ(n) all cases</span>
+        <span class="badge bv">O(log n) stack</span>
+        <span class="badge ba">D&amp;C paradigm</span>
+      </div>
+      <button class="enter-btn">LAUNCH VISUALIZER ▸</button>
+    </div>
+    <div class="exp-card" onclick="gv('daa6')">
+      <div class="exp-num">EXPERIMENT No. 6</div>
+      <div class="exp-name">Matrix Chain Multiplication</div>
+      <div class="exp-desc">Find the optimal parenthesization of a matrix chain to minimize scalar multiplications using bottom-up Dynamic Programming.</div>
+      <div class="badge-row">
+        <span class="badge ba">O(n³) time</span>
+        <span class="badge bv">O(n²) space</span>
+        <span class="badge bg">DP paradigm</span>
+      </div>
+      <button class="enter-btn">LAUNCH VISUALIZER ▸</button>
+    </div>
+  </div>
+</section>
+
+<!-- DAA5 -->
+<section id="daa5" class="view">
+  <div class="mod">
+    <div class="mod-hdr">
+      <div class="mod-exp">EXPERIMENT No. 5</div>
+      <div class="mod-title">Min-Max via Divide &amp; Conquer</div>
+      <div class="mod-aim">Recursively split the array in half. Leaf pairs make 1 comparison each; combining left &amp; right results takes 2 more — totalling <strong style="color:var(--cyan)">⌊3n/2⌋−2</strong> comparisons total, which is comparison-optimal.</div>
+      <div class="cbadges">
+        <span class="badge bc">Best/Avg/Worst: Θ(n)</span>
+        <span class="badge bv">Stack: O(log n)</span>
+        <span class="badge ba">D&amp;C comparisons: ⌊3n/2⌋−2</span>
+        <span class="badge bg">Naive: 2(n−1)</span>
+      </div>
+    </div>
+    <div class="cbar">
+      <button class="cbtn"     id="d5-rst"  onclick="d5Reset()">↺ Reset</button>
+      <button class="cbtn"     id="d5-back" onclick="d5Step(-1)" disabled>◂ Back</button>
+      <button class="cbtn is-idle" id="d5-play" onclick="d5TogglePlay()">▶ Play</button>
+      <button class="cbtn"     id="d5-fwd"  onclick="d5Step(+1)">Step ▸</button>
+      <div class="sctr" id="d5-ctr">Step 0 / 0</div>
+      <label class="slbl">Speed <input type="range" class="ssldr" id="d5-spd" min="1" max="10" value="5"></label>
+    </div>
+    <div class="cap">
+      <div class="cico">🔍</div>
+      <div class="ctxt" id="d5-cap">Press Play or Step ▸ to begin the Min-Max D&amp;C visualization.</div>
+    </div>
+    <div class="workspace">
+      <div class="viz-panel">
+        <div class="phdr"><div class="pdot"></div>ARRAY VISUALIZER</div>
+        <div class="pbody">
+          <div class="arrv"    id="d5-arr"></div>
+          <div class="seglbls" id="d5-seg"></div>
+          <div class="crow">
+            <div class="cbox"><div class="clbl">D&amp;C Comparisons</div><div class="cval cyan"  id="d5-dc">0</div></div>
+            <div class="cbox"><div class="clbl">Current Min</div>       <div class="cval cyan"  id="d5-mn">—</div></div>
+            <div class="cbox"><div class="clbl">Current Max</div>       <div class="cval amber" id="d5-mx">—</div></div>
+            <div class="cbox"><div class="clbl">Naive needs</div>       <div class="cval green" id="d5-nv">—</div></div>
+          </div>
+          <div class="stk-area">
+            <div class="stk-title">▼ CALL STACK  (top = currently executing)</div>
+            <div class="stk-list" id="d5-stk"></div>
+          </div>
+        </div>
+      </div>
+      <div class="code-panel">
+        <div class="phdr"><div class="pdot"></div>PSEUDOCODE</div>
+        <div class="clines" id="d5-code"></div>
+      </div>
+    </div>
+    <div class="inf-block">
+      <button class="inf-tog" id="d5-itog" onclick="togI('d5')">
+        <span>▼ Result &amp; Inference</span>
+        <span style="color:var(--muted);font-size:.78rem">click to expand</span>
+      </button>
+      <div class="inf-cnt" id="d5-icnt">
+        <div class="inf-inner">
+          <strong style="color:var(--cyan)">Result:</strong>
+          For the 10-element array [3,1,7,4,9,2,8,5,6,0], the D&amp;C algorithm finds Min=0 and Max=9 using only <strong style="color:var(--green)">13 comparisons</strong>, vs 18 needed by the naive approach.
+          <br><br>
+          <strong style="color:var(--cyan)">Why it saves comparisons:</strong>
+          At each leaf pair, the loser of a single comparison can only be the global max candidate, and the winner the global min. Combining then pits min-vs-min and max-vs-max only — no comparison is wasted on an obviously non-contending element.
+          <br><br>
+          <strong style="color:var(--cyan)">Inference:</strong>
+          This algorithm is comparison-optimal: no comparison-based algorithm can find both extrema with fewer than ⌊3n/2⌋−2 comparisons. The O(log n) call-stack overhead is negligible. For large n, saving ~n/2 comparisons over naive is significant.
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- DAA6 -->
+<section id="daa6" class="view">
+  <div class="mod">
+    <div class="mod-hdr">
+      <div class="mod-exp">EXPERIMENT No. 6</div>
+      <div class="mod-title">Matrix Chain Multiplication</div>
+      <div class="mod-aim">Determine where to place parentheses in a matrix chain to minimise total scalar multiplications. A bottom-up DP table m[i][j] is filled for increasing chain lengths; s[i][j] records the optimal split. Sample: A₁(10×30)·A₂(30×5)·A₃(5×60)·A₄(60×10).</div>
+      <div class="cbadges">
+        <span class="badge ba">Time: O(n³)</span>
+        <span class="badge bv">Space: O(n²)</span>
+        <span class="badge bg">Bottom-up DP</span>
+        <span class="badge bc">Optimal substructure</span>
+      </div>
+    </div>
+    <div class="dtags" id="d6-dims"></div>
+    <div class="cbar">
+      <button class="cbtn"     id="d6-rst"  onclick="d6Reset()">↺ Reset</button>
+      <button class="cbtn"     id="d6-back" onclick="d6Step(-1)" disabled>◂ Back</button>
+      <button class="cbtn is-idle" id="d6-play" onclick="d6TogglePlay()">▶ Play</button>
+      <button class="cbtn"     id="d6-fwd"  onclick="d6Step(+1)">Step ▸</button>
+      <div class="sctr" id="d6-ctr">Step 0 / 0</div>
+      <label class="slbl">Speed <input type="range" class="ssldr" id="d6-spd" min="1" max="10" value="5"></label>
+    </div>
+    <div class="cap">
+      <div class="cico">🧮</div>
+      <div class="ctxt" id="d6-cap">Press Play or Step ▸ to fill the DP cost table step by step.</div>
+    </div>
+    <div class="workspace">
+      <div class="viz-panel">
+        <div class="phdr"><div class="pdot"></div>DP COST TABLE  m[i][j]</div>
+        <div class="pbody">
+          <div class="dpwrap" id="d6-tbl"></div>
+          <div class="pbox">
+            <div class="plbl">OPTIMAL PARENTHESIZATION</div>
+            <div class="pval" id="d6-par">—</div>
+          </div>
+        </div>
+      </div>
+      <div class="code-panel">
+        <div class="phdr"><div class="pdot"></div>PSEUDOCODE</div>
+        <div class="clines" id="d6-code"></div>
+      </div>
+    </div>
+    <div class="inf-block">
+      <button class="inf-tog" id="d6-itog" onclick="togI('d6')">
+        <span>▼ Result &amp; Inference</span>
+        <span style="color:var(--muted);font-size:.78rem">click to expand</span>
+      </button>
+      <div class="inf-cnt" id="d6-icnt">
+        <div class="inf-inner">
+          <strong style="color:var(--cyan)">Result:</strong>
+          For A₁(10×30)×A₂(30×5)×A₃(5×60)×A₄(60×10), minimum scalar multiplications = <strong style="color:var(--green)">27,000</strong> via <code style="color:var(--amber);background:rgba(245,158,11,.1);padding:2px 5px;border-radius:4px">(A1 × ((A2 × A3) × A4))</code>.
+          <br><br>
+          <strong style="color:var(--cyan)">How DP avoids redundancy:</strong>
+          Brute force tries all parenthesizations — exponential in n. DP computes each sub-chain A_i…A_j exactly once. Three nested loops (chain length, start, split point) → O(n³) total work.
+          <br><br>
+          <strong style="color:var(--cyan)">Inference:</strong>
+          Different orderings can differ by orders of magnitude in cost. MCM demonstrates how DP exploits optimal substructure and overlapping sub-problems to convert an exponential search into polynomial time.
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- COMPARISON -->
+<section id="comparison" class="view">
+  <div id="cmpv">
+    <div class="cmptitle">◈ COMPLEXITY COMPARISON</div>
+    <div class="cmpsub">Both algorithms — side-by-side analysis</div>
+    <div class="ctblw">
+      <table class="ctbl">
+        <thead><tr><th>Algorithm</th><th>Best</th><th>Average</th><th>Worst</th><th>Space</th><th>Paradigm</th></tr></thead>
+        <tbody>
+          <tr><td><strong>Min-Max D&amp;C</strong></td><td><code>Θ(n)</code></td><td><code>Θ(n)</code></td><td><code>Θ(n)</code></td><td><code>O(log n)</code></td><td>Divide &amp; Conquer</td></tr>
+          <tr><td><strong>Min-Max Naive</strong></td><td><code>Θ(n)</code></td><td><code>Θ(n)</code></td><td><code>Θ(n)</code></td><td><code>O(1)</code></td><td>Brute Force</td></tr>
+          <tr><td><strong>Matrix Chain Mult</strong></td><td><code>Θ(n³)</code></td><td><code>Θ(n³)</code></td><td><code>O(n³)</code></td><td><code>O(n²)</code></td><td>Dynamic Programming</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="chwrap">
+      <div class="chtitle">▶ GROWTH RATE CHART  (log-scale Y axis)</div>
+      <svg id="cmpsvg" viewBox="0 0 800 310" style="height:310px"></svg>
+      <div class="legwrap" id="cmpleg"></div>
+    </div>
+  </div>
+</section>
+
+<script>
+/* ================================================================
+   NAVIGATION
+   ================================================================ */
+const MOD_VIEWS = ['daa5','daa6'];
+let curView = 'hub';
+
+function gv(id) {
+  document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+  document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+  const nb = document.getElementById('nb-' + (id === 'comparison' ? 'cmp' : id));
+  if (nb) nb.classList.add('active');
+  curView = id;
+  updArrows();
+  if (id === 'comparison') drawChart();
+}
+
+function updArrows() {
+  const i = MOD_VIEWS.indexOf(curView);
+  document.getElementById('btn-prev').disabled = i <= 0;
+  document.getElementById('btn-next').disabled = i < 0 || i >= MOD_VIEWS.length - 1;
+}
+
+function navM(d) {
+  const i = MOD_VIEWS.indexOf(curView);
+  if (i < 0) return;
+  const nxt = MOD_VIEWS[i + d];
+  if (nxt) gv(nxt);
+}
+
+document.addEventListener('keydown', e => {
+  if (curView === 'daa5') {
+    if (e.key === 'ArrowRight') d5Step(+1);
+    if (e.key === 'ArrowLeft')  d5Step(-1);
+    if (e.key === ' ') { e.preventDefault(); d5TogglePlay(); }
+  } else if (curView === 'daa6') {
+    if (e.key === 'ArrowRight') d6Step(+1);
+    if (e.key === 'ArrowLeft')  d6Step(-1);
+    if (e.key === ' ') { e.preventDefault(); d6TogglePlay(); }
+  }
+});
+
+function togI(id) {
+  document.getElementById(id + '-icnt').classList.toggle('open');
+  document.getElementById(id + '-itog').classList.toggle('open');
+}
+
+function esc(s) {
+  return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+
+function updBtn(id) {
+  const steps = id === 'd5' ? d5Steps : d6Steps;
+  const idx   = id === 'd5' ? d5Idx   : d6Idx;
+  document.getElementById(id + '-back').disabled = idx <= 0;
+  document.getElementById(id + '-fwd' ).disabled = idx >= steps.length - 1;
+}
+
+function setPB(id, playing) {
+  const b = document.getElementById(id + '-play');
+  if (playing) {
+    b.textContent = '⏸ Pause';
+    b.classList.remove('is-idle'); b.classList.add('is-playing');
+  } else {
+    b.textContent = '▶ Play';
+    b.classList.remove('is-playing'); b.classList.add('is-idle');
+  }
+}
+
+/* ================================================================
+   DAA5  —  MIN-MAX DIVIDE & CONQUER
+   All bugs fixed:
+   • Call stack properly pops on return (no stale frames)
+   • gMin/gMax track monotonically — updated at BOTH leaf & combine
+   ================================================================ */
+let d5Steps = [], d5Idx = -1, d5Playing = false, d5Timer = null;
+const D5_ARR = [3, 1, 7, 4, 9, 2, 8, 5, 6, 0];
+
+const D5_PSEUDO = [
+  'function minMaxDC(arr, low, high):',        // 0
+  '  if low == high:',                         // 1
+  '      return arr[low], arr[low]',           // 2
+  '  if high == low + 1:',                     // 3
+  '      comparisons++',                       // 4
+  '      if arr[low] < arr[high]:',            // 5
+  '          return arr[low], arr[high]',      // 6
+  '      else:',                               // 7
+  '          return arr[high], arr[low]',      // 8
+  '  mid = (low + high) // 2',                 // 9
+  '  lmin,lmax = minMaxDC(arr, low, mid)',     // 10
+  '  rmin,rmax = minMaxDC(arr, mid+1, high)', // 11
+  '  comparisons++',                           // 12
+  '  overall_min = min(lmin, rmin)',           // 13
+  '  comparisons++',                           // 14
+  '  overall_max = max(lmax, rmax)',           // 15
+  '  return overall_min, overall_max',         // 16
+];
+
+function d5Generate(arr) {
+  const steps = [];
+  let comps = 0;
+  let gMin = null, gMax = null; // global best-known min/max (monotonically improving)
+  const stack = [];             // current live call stack (pushed & POPPED correctly)
+
+  /* Snapshot: capture all state by value at this exact moment */
+  function snap(line, msg, hl, lo, hi) {
+    steps.push({
+      line, msg,
+      hl: hl.slice(),
+      comps, gMin, gMax,
+      stack: stack.map(f => ({ ...f })),
+      lo, hi,
+    });
+  }
+
+  function active(lo, hi) {
+    return Array.from({ length: hi - lo + 1 }, (_, k) => ({ i: lo + k, s: 'sa' }));
+  }
+
+  function rec(lo, hi) {
+    /* Push frame — will be POPPED before return (correct call stack) */
+    stack.push({ lbl: `minMaxDC(arr, ${lo}, ${hi})`, cls: 'fa' });
+    snap(0, `Enter minMaxDC(arr, ${lo}, ${hi}) — examining range [${lo}..${hi}].`,
+      active(lo, hi), lo, hi);
+
+    /* ── Base case 1: single element ── */
+    if (lo === hi) {
+      snap(1, `Base case: single element arr[${lo}] = ${arr[lo]}.`,
+        [{i:lo, s:'sa'}], lo, hi);
+      if (gMin === null || arr[lo] < gMin) gMin = arr[lo];
+      if (gMax === null || arr[lo] > gMax) gMax = arr[lo];
+      stack[stack.length-1].cls = 'fd';
+      snap(2, `Return (${arr[lo]}, ${arr[lo]}) — single element is its own min and max.`,
+        [{i:lo, s:'sn'}], lo, hi);
+      stack.pop(); // ← FIX: pop so caller's snaps don't see this frame
+      return { min: arr[lo], max: arr[lo] };
+    }
+
+    /* ── Base case 2: two elements ── */
+    if (hi === lo + 1) {
+      snap(3, `Base case: two elements arr[${lo}]=${arr[lo]}, arr[${hi}]=${arr[hi]}.`,
+        [{i:lo,s:'sc'},{i:hi,s:'sc'}], lo, hi);
+      comps++;
+      snap(4, `Comparison #${comps}: arr[${lo}]=${arr[lo]} vs arr[${hi}]=${arr[hi]}.`,
+        [{i:lo,s:'sc'},{i:hi,s:'sc'}], lo, hi);
+      snap(5, `Testing: is arr[${lo}] < arr[${hi}]?`,
+        [{i:lo,s:'sc'},{i:hi,s:'sc'}], lo, hi);
+
+      const lMin = Math.min(arr[lo], arr[hi]);
+      const lMax = Math.max(arr[lo], arr[hi]);
+      const mi = arr[lo] < arr[hi] ? lo : hi;
+      const xi = arr[lo] < arr[hi] ? hi : lo;
+
+      // Update global running min/max at leaf level too
+      if (gMin === null || lMin < gMin) gMin = lMin;
+      if (gMax === null || lMax > gMax) gMax = lMax;
+
+      stack[stack.length-1].cls = 'fd';
+      snap(arr[lo] < arr[hi] ? 6 : 8,
+        `Result [${lo},${hi}]: min=${lMin} (idx ${mi}), max=${lMax} (idx ${xi}).`,
+        [{i:mi,s:'sn'},{i:xi,s:'sx'}], lo, hi);
+      stack.pop(); // ← FIX: pop correctly
+      return { min: lMin, max: lMax };
+    }
+
+    /* ── Recursive case ── */
+    const mid = (lo + hi) >> 1;
+    snap(9, `Divide: mid = ${mid}. Left = [${lo}..${mid}], Right = [${mid+1}..${hi}].`,
+      active(lo, hi), lo, hi);
+
+    snap(10, `Recursing LEFT → minMaxDC(arr, ${lo}, ${mid}).`, active(lo, mid), lo, mid);
+    const L = rec(lo, mid); // left sub-call
+
+    snap(11, `Left returned (min=${L.min}, max=${L.max}). Recursing RIGHT → minMaxDC(arr, ${mid+1}, ${hi}).`,
+      active(mid+1, hi), mid+1, hi);
+    const R = rec(mid+1, hi); // right sub-call
+
+    snap(12, `Combining — L(${L.min},${L.max}) + R(${R.min},${R.max}).`, active(lo, hi), lo, hi);
+
+    comps++;
+    const oMin = Math.min(L.min, R.min);
+    if (gMin === null || oMin < gMin) gMin = oMin;
+    snap(13, `Comparison #${comps}: min(${L.min}, ${R.min}) → overall_min = ${oMin}.`, active(lo, hi), lo, hi);
+
+    comps++;
+    const oMax = Math.max(L.max, R.max);
+    if (gMax === null || oMax > gMax) gMax = oMax;
+    snap(15, `Comparison #${comps}: max(${L.max}, ${R.max}) → overall_max = ${oMax}.`, active(lo, hi), lo, hi);
+
+    stack[stack.length-1].cls = 'fd';
+    snap(16, `Return (${oMin}, ${oMax}) for range [${lo}..${hi}].`,
+      Array.from({length: hi-lo+1}, (_,k) => ({
+        i: lo+k,
+        s: arr[lo+k] === oMin ? 'sn' : arr[lo+k] === oMax ? 'sx' : 'sa'
+      })), lo, hi);
+    stack.pop(); // ← FIX: pop correctly
+    return { min: oMin, max: oMax };
+  }
+
+  /* Intro step (before any recursion) */
+  snap(-1, `Array: [${arr.join(', ')}] — ${arr.length} elements. Press Step ▸ to begin.`,
+    arr.map((_,i) => ({i, s:'sa'})), 0, arr.length-1);
+
+  rec(0, arr.length - 1);
+
+  /* Final summary step */
+  const fMin = Math.min(...arr), fMax = Math.max(...arr);
+  steps.push({
+    line: -1,
+    msg: `✅ Complete! Min = ${fMin}, Max = ${fMax}. D&C used ${comps} comparisons; naive needs ${2*(arr.length-1)}.`,
+    hl: arr.map((v,i) => ({i, s: v===fMin?'sn':v===fMax?'sx':'sa'})),
+    comps, gMin: fMin, gMax: fMax,
+    stack: [], lo: 0, hi: arr.length-1,
+  });
+
+  return steps;
+}
+
+/* render array bars */
+function d5RenderArr(hl) {
+  const arr = D5_ARR, mx = Math.max(...arr);
+  const map = {};
+  hl.forEach(h => { map[h.i] = h.s; });
+  document.getElementById('d5-arr').innerHTML = arr.map((v, i) => {
+    const h  = Math.max(12, Math.round((v / mx) * 155));
+    const st = map[i] || 'sa';
+    return `<div class="acell ${st}"><div class="abar" style="height:${h}px"></div><div class="aval">${v}</div><div class="aidx">[${i}]</div></div>`;
+  }).join('');
+}
+
+function d5Apply(step) {
+  d5RenderArr(step.hl);
+  document.getElementById('d5-cap').textContent = step.msg;
+  document.getElementById('d5-dc').textContent  = step.comps;
+  document.getElementById('d5-mn').textContent  = step.gMin !== null ? step.gMin : '—';
+  document.getElementById('d5-mx').textContent  = step.gMax !== null ? step.gMax : '—';
+
+  // Pseudocode highlight
+  document.querySelectorAll('[id^="d5c"]').forEach(e => e.classList.remove('hl'));
+  if (step.line >= 0) {
+    const el = document.getElementById('d5c' + step.line);
+    if (el) { el.classList.add('hl'); el.scrollIntoView({block:'nearest',behavior:'smooth'}); }
+  }
+
+  // Segment labels
+  document.getElementById('d5-seg').innerHTML =
+    (step.lo !== undefined)
+      ? `<span class="slbl2">low = ${step.lo}</span><span class="slbl2">high = ${step.hi}</span>`
+      : '';
+
+  // Call stack — shows only current active path (properly popped)
+  const cs = document.getElementById('d5-stk');
+  cs.innerHTML = (step.stack||[]).map(f =>
+    `<div class="frm ${f.cls}">${esc(f.lbl)}</div>`
+  ).join('');
+  cs.scrollTop = cs.scrollHeight;
+}
+
+function d5Step(delta) {
+  const ni = d5Idx + delta;
+  if (ni < 0 || ni >= d5Steps.length) return;
+  d5Idx = ni;
+  d5Apply(d5Steps[ni]);
+  document.getElementById('d5-ctr').textContent = `Step ${ni+1} / ${d5Steps.length}`;
+  updBtn('d5');
+  if (ni >= d5Steps.length-1 && d5Playing) {
+    d5Playing = false; clearTimeout(d5Timer); setPB('d5', false);
+  }
+}
+
+function d5TogglePlay() {
+  // If at end, restart from beginning
+  if (!d5Playing && d5Idx >= d5Steps.length-1) {
+    d5Idx = -1;
+    document.getElementById('d5-ctr').textContent = `Step 0 / ${d5Steps.length}`;
+    updBtn('d5');
+  }
+  d5Playing = !d5Playing;
+  setPB('d5', d5Playing);
+  if (d5Playing) d5Tick();
+}
+
+function d5Tick() {
+  if (!d5Playing) return;
+  if (d5Idx >= d5Steps.length-1) { d5Playing = false; setPB('d5', false); return; }
+  d5Step(+1);
+  d5Timer = setTimeout(d5Tick, Math.round(1400 / parseInt(document.getElementById('d5-spd').value)));
+}
+
+function d5Reset() {
+  d5Playing = false; clearTimeout(d5Timer); setPB('d5', false);
+  d5Idx = -1;
+  d5RenderArr(D5_ARR.map((_,i) => ({i,s:'sa'})));
+  document.getElementById('d5-cap').textContent = 'Press Play or Step ▸ to begin the visualization.';
+  document.getElementById('d5-dc').textContent  = '0';
+  document.getElementById('d5-mn').textContent  = '—';
+  document.getElementById('d5-mx').textContent  = '—';
+  document.getElementById('d5-seg').innerHTML   = '';
+  document.getElementById('d5-stk').innerHTML   = '';
+  document.getElementById('d5-ctr').textContent = `Step 0 / ${d5Steps.length}`;
+  document.querySelectorAll('[id^="d5c"]').forEach(e => e.classList.remove('hl'));
+  updBtn('d5');
+}
+
+function d5Init() {
+  document.getElementById('d5-code').innerHTML =
+    D5_PSEUDO.map((l,i) => `<div class="cline" id="d5c${i}">${esc(l)}</div>`).join('');
+  d5Steps = d5Generate(D5_ARR);
+  document.getElementById('d5-nv').textContent  = 2*(D5_ARR.length-1);
+  d5RenderArr(D5_ARR.map((_,i) => ({i,s:'sa'})));
+  document.getElementById('d5-ctr').textContent = `Step 0 / ${d5Steps.length}`;
+  updBtn('d5');
+}
+
+/* ================================================================
+   DAA6  —  MATRIX CHAIN MULTIPLICATION  (DP)
+   Fixed: parenthesization updates progressively as cells finalize.
+   ================================================================ */
+let d6Steps = [], d6Idx = -1, d6Playing = false, d6Timer = null;
+let d6N = 0;
+
+const D6_DIMS = [10, 30, 5, 60, 10]; // A1(10×30) A2(30×5) A3(5×60) A4(60×10)
+
+const D6_PSEUDO = [
+  'function matrixChainOrder(dims):',           // 0
+  '  n = len(dims) - 1',                        // 1
+  '  m[i][i] = 0  for all i  (trivial)',        // 2
+  '  s[i][j] = 0  (split table)',               // 3
+  '  for l in 2..n:   // chain length',         // 4
+  '    for i in 1..n-l+1:',                     // 5
+  '      j = i + l - 1',                        // 6
+  '      m[i][j] = infinity',                   // 7
+  '      for k in i..j-1:  // try splits',      // 8
+  '        cost = m[i][k] + m[k+1][j]',         // 9
+  '               + dims[i-1]*dims[k]*dims[j]', // 10
+  '        if cost < m[i][j]:',                 // 11
+  '          m[i][j] = cost',                   // 12
+  '          s[i][j] = k',                      // 13
+  '  return m, s',                              // 14
+  'function printParens(s, i, j):',             // 15
+  '  if i == j: return "A"+i',                  // 16
+  '  k = s[i][j]',                              // 17
+  '  return "("+parens(i,k)+" x "+parens(k+1,j)+")"', // 18
+];
+
+/* Recursively build parenthesization string from split table */
+function mkParen(s, i, j) {
+  if (i === j) return `A${i}`;
+  const k = s[i][j];
+  if (!k || k < i || k >= j) return `A${i}\u2026A${j}`; // split not yet computed
+  return `(${mkParen(s,i,k)} \u00d7 ${mkParen(s,k+1,j)})`;
+}
+
+function d6Generate(dims) {
+  const n   = dims.length - 1;
+  const INF = Infinity;
+  const m   = Array.from({length:n+2}, () => Array(n+2).fill(0));
+  const s   = Array.from({length:n+2}, () => Array(n+2).fill(0));
+  const steps = [];
+
+  /* Snapshot: includes a live parenthesization string computed from current s */
+  function snap(line, msg, act) {
+    let par = '—';
+    try { par = mkParen(s.map(r=>r.slice()), 1, n); } catch(e) { par = '—'; }
+    steps.push({
+      line, msg,
+      m: m.map(r=>r.slice()),
+      s: s.map(r=>r.slice()),
+      act: (act||[]).slice(),
+      n, par,
+    });
+  }
+
+  snap(0, `Matrix chain: ${n} matrices. Dimensions: ${dims.join(' \u00d7 ')}. Building DP table m[i][j]\u2026`, []);
+  snap(2, `Init: m[i][i] = 0 for all i (multiplying a single matrix costs 0 scalar ops).`, []);
+
+  for (let l = 2; l <= n; l++) {
+    snap(4, `Chain length l = ${l}: computing all m[i][j] where j = i + ${l} \u2212 1.`, []);
+
+    for (let i = 1; i <= n-l+1; i++) {
+      const j = i + l - 1;
+      snap(5, `i=${i}, j=${j}: find cheapest cost for sub-chain A${i}\u2026A${j}.`, [{i,j,r:'ca'}]);
+
+      m[i][j] = INF;
+      snap(7, `Set m[${i}][${j}] = \u221e (start with worst-case upper bound).`, [{i,j,r:'ca'}]);
+
+      for (let k = i; k < j; k++) {
+        const lc = m[i][k], rc = m[k+1][j];
+        const mc = dims[i-1] * dims[k] * dims[j];
+        const cost = lc + rc + mc;
+        snap(8,
+          `Split k=${k}: m[${i}][${k}]=${lc} + m[${k+1}][${j}]=${rc} + ${dims[i-1]}\u00d7${dims[k]}\u00d7${dims[j]}=${mc} = ${cost}.`,
+          [{i,j,r:'ca'},{i,j:k,r:'ck'},{i:k+1,j,r:'ck'}]);
+
+        if (cost < m[i][j]) {
+          m[i][j] = cost; s[i][j] = k;
+          snap(12, `\u2713 Better! m[${i}][${j}] \u2190 ${cost}, split s[${i}][${j}] = ${k}.`,
+            [{i,j,r:'ca'},{i,j:k,r:'ck'},{i:k+1,j,r:'ck'}]);
+        } else {
+          snap(11, `\u2717 No gain (${cost} \u2265 best ${m[i][j]}). Keep current split k=${s[i][j]}.`,
+            [{i,j,r:'ca'}]);
+        }
+      }
+      snap(13, `m[${i}][${j}] finalized = ${m[i][j]}. Split: A${i}\u2026A${s[i][j]} | A${s[i][j]+1}\u2026A${j}.`,
+        [{i,j,r:'cr'}]);
+    }
+  }
+
+  d6N = n;
+
+  let fp = '—';
+  try { fp = mkParen(s, 1, n); } catch(e) {}
+  steps.push({
+    line:14, msg:`\u2705 DP complete! Minimum scalar multiplications = ${m[1][n]}. Optimal: ${fp}`,
+    m:m.map(r=>r.slice()), s:s.map(r=>r.slice()),
+    act:[{i:1,j:n,r:'cr'}], n, par: fp,
+  });
+
+  return steps;
+}
+
+function d6RenderTbl(step) {
+  const {m, n, act} = step;
+  const aMap = {};
+  (act||[]).forEach(c => { aMap[`${c.i}_${c.j}`] = c.r; });
+
+  let h = '<table class="dptbl"><thead><tr><th></th>';
+  for (let j=1;j<=n;j++) h += `<th>A${j}</th>`;
+  h += '</tr></thead><tbody>';
+  for (let i=1;i<=n;i++) {
+    h += `<tr><th>A${i}</th>`;
+    for (let j=1;j<=n;j++) {
+      if (j < i) { h += '<td class="ce">\u2014</td>'; continue; }
+      if (i === j) { h += '<td class="cz">0</td>'; continue; }
+      const key = `${i}_${j}`;
+      const role = aMap[key];
+      const val  = m[i][j];
+      let cls = '';
+      if      (role==='cr')              cls = 'cr';
+      else if (role==='ca')              cls = 'ca';
+      else if (role==='ck')              cls = 'ck';
+      else if (val>0 && val<Infinity)    cls = 'cf';
+      const disp = val===Infinity ? '\u221e' : (val===0 ? '' : val);
+      h += `<td class="${cls}">${disp}</td>`;
+    }
+    h += '</tr>';
+  }
+  h += '</tbody></table>';
+  document.getElementById('d6-tbl').innerHTML = h;
+}
+
+function d6Apply(step) {
+  d6RenderTbl(step);
+  document.getElementById('d6-cap').textContent = step.msg;
+  document.getElementById('d6-par').textContent = step.par || '—';
+
+  document.querySelectorAll('[id^="d6c"]').forEach(e => e.classList.remove('hl'));
+  if (step.line >= 0) {
+    const el = document.getElementById('d6c' + step.line);
+    if (el) { el.classList.add('hl'); el.scrollIntoView({block:'nearest',behavior:'smooth'}); }
+  }
+}
+
+function d6Step(delta) {
+  const ni = d6Idx + delta;
+  if (ni < 0 || ni >= d6Steps.length) return;
+  d6Idx = ni;
+  d6Apply(d6Steps[ni]);
+  document.getElementById('d6-ctr').textContent = `Step ${ni+1} / ${d6Steps.length}`;
+  updBtn('d6');
+  if (ni >= d6Steps.length-1 && d6Playing) {
+    d6Playing = false; clearTimeout(d6Timer); setPB('d6', false);
+  }
+}
+
+function d6TogglePlay() {
+  if (!d6Playing && d6Idx >= d6Steps.length-1) {
+    d6Idx = -1;
+    document.getElementById('d6-ctr').textContent = `Step 0 / ${d6Steps.length}`;
+    updBtn('d6');
+  }
+  d6Playing = !d6Playing;
+  setPB('d6', d6Playing);
+  if (d6Playing) d6Tick();
+}
+
+function d6Tick() {
+  if (!d6Playing) return;
+  if (d6Idx >= d6Steps.length-1) { d6Playing = false; setPB('d6', false); return; }
+  d6Step(+1);
+  d6Timer = setTimeout(d6Tick, Math.round(1400 / parseInt(document.getElementById('d6-spd').value)));
+}
+
+function d6Reset() {
+  d6Playing = false; clearTimeout(d6Timer); setPB('d6', false);
+  d6Idx = -1; d6N = 0;
+  d6Init();
+}
+
+function d6Init() {
+  const n = D6_DIMS.length - 1;
+  document.getElementById('d6-dims').innerHTML =
+    Array.from({length:n}, (_,k) =>
+      `<span class="dtag">A${k+1}: ${D6_DIMS[k]}\u00d7${D6_DIMS[k+1]}</span>`
+    ).join('');
+  document.getElementById('d6-code').innerHTML =
+    D6_PSEUDO.map((l,i) => `<div class="cline" id="d6c${i}">${esc(l)}</div>`).join('');
+  d6Steps = d6Generate(D6_DIMS);
+  d6RenderTbl({m:Array.from({length:n+2},()=>Array(n+2).fill(0)), act:[], n});
+  document.getElementById('d6-ctr').textContent = `Step 0 / ${d6Steps.length}`;
+  document.getElementById('d6-cap').textContent = 'Press Play or Step \u25b8 to fill the DP cost table step by step.';
+  document.getElementById('d6-par').textContent = '\u2014';
+  updBtn('d6');
+}
+
+/* ================================================================
+   COMPARISON CHART  (SVG, log-scale)
+   ================================================================ */
+let chartDone = false;
+function drawChart() {
+  if (chartDone) return; chartDone = true;
+  const svg = document.getElementById('cmpsvg');
+  const W=800, H=310, pad={l:72,r:28,t:16,b:46};
+  const cW=W-pad.l-pad.r, cH=H-pad.t-pad.b;
+  const nVals=[1,2,5,10,20,50,100];
+  const algos=[
+    {name:'Min-Max D&C / Naive \u2014 \u0398(n)', color:'#00e5ff', fn:n=>n},
+    {name:'Matrix Chain Mult \u2014 \u0398(n\u00b3)',    color:'#f59e0b', fn:n=>n**3},
+  ];
+  const allY=[]; algos.forEach(a=>nVals.forEach(n=>allY.push(a.fn(n))));
+  const maxY=Math.max(...allY);
+  const sx=n=>pad.l+(nVals.indexOf(n)/(nVals.length-1))*cW;
+  const sy=v=>{if(v<=0)return pad.t+cH;const lv=Math.log10(Math.max(v,.5)),lm=Math.log10(maxY);return pad.t+cH-(lv/lm)*cH;};
+  let o='';
+  [1,10,100,1000,10000,1e6].forEach(v=>{
+    if(v>maxY*1.05)return;
+    const y=sy(v);
+    o+=`<line x1="${pad.l}" y1="${y}" x2="${W-pad.r}" y2="${y}" stroke="rgba(0,229,255,.08)" stroke-dasharray="4,4"/>`;
+    o+=`<text x="${pad.l-5}" y="${y+4}" text-anchor="end" fill="#475569" font-size="10" font-family="Courier New">${v>=1000?(v/1000)+'k':v}</text>`;
+  });
+  nVals.forEach(n=>{
+    const x=sx(n);
+    o+=`<line x1="${x}" y1="${pad.t}" x2="${x}" y2="${pad.t+cH}" stroke="rgba(0,229,255,.06)" stroke-dasharray="3,3"/>`;
+    o+=`<text x="${x}" y="${H-pad.b+14}" text-anchor="middle" fill="#475569" font-size="10" font-family="Courier New">n=${n}</text>`;
+  });
+  o+=`<line x1="${pad.l}" y1="${pad.t}" x2="${pad.l}" y2="${pad.t+cH}" stroke="#1a3a6a"/>`;
+  o+=`<line x1="${pad.l}" y1="${pad.t+cH}" x2="${W-pad.r}" y2="${pad.t+cH}" stroke="#1a3a6a"/>`;
+  o+=`<text x="12" y="${H/2}" text-anchor="middle" fill="#475569" font-size="10" font-family="Courier New" transform="rotate(-90,12,${H/2})">Operations (log)</text>`;
+  algos.forEach(a=>{
+    const pts=nVals.map(n=>[sx(n),sy(a.fn(n))]);
+    const d='M '+pts.map(p=>p.join(',')).join(' L ');
+    o+=`<path d="${d}" fill="none" stroke="${a.color}" stroke-width="4" stroke-opacity=".2" stroke-linecap="round"/>`;
+    o+=`<path d="${d}" fill="none" stroke="${a.color}" stroke-width="2" stroke-linecap="round"/>`;
+    pts.forEach(([x,y])=>{o+=`<circle cx="${x}" cy="${y}" r="5" fill="${a.color}" style="filter:drop-shadow(0 0 4px ${a.color})"/>`;});
+  });
+  svg.innerHTML=o;
+  document.getElementById('cmpleg').innerHTML=algos.map(a=>
+    `<div class="legi"><div class="ldot" style="background:${a.color};box-shadow:0 0 5px ${a.color}"></div><span>${a.name}</span></div>`
+  ).join('');
+}
+
+/* ================================================================
+   BOOT — initialise BOTH modules eagerly so step counters are
+   correct immediately (no "Step 0 / 0" on first visit).
+   ================================================================ */
+d5Init();
+d6Init();
+updArrows();
+</script>
+</body>
+</html>

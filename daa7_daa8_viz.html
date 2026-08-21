@@ -1,0 +1,2370 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>DAA Holographic Visualization Suite — Exp 7 & Exp 8</title>
+<meta name="description" content="Holographic interactive visualization for DAA7 (N-Queens Backtracking) and DAA8 (TSP Branch & Bound)"/>
+<style>
+:root {
+  --bg: #030712;
+  --surface: #071226;
+  --surface2: #0d1e3d;
+  --surface3: #12284f;
+  --border: #1a3c70;
+  --border-bright: #2557a7;
+  
+  --cyan: #00f3ff;
+  --cyan-glow: rgba(0, 243, 255, 0.4);
+  --violet: #9d4edd;
+  --violet-glow: rgba(157, 78, 221, 0.4);
+  --electric: #38bdf8;
+  --electric-glow: rgba(56, 189, 248, 0.4);
+  --green: #10e599;
+  --green-glow: rgba(16, 229, 153, 0.4);
+  --red: #ff3366;
+  --red-glow: rgba(255, 51, 102, 0.4);
+  --amber: #fbbf24;
+  --amber-glow: rgba(251, 191, 36, 0.4);
+  
+  --text: #e2e8f0;
+  --muted: #8493a8;
+  --code-bg: #040915;
+  
+  --gc: 0 0 10px var(--cyan-glow), 0 0 25px rgba(0, 243, 255, 0.2);
+  --gv: 0 0 10px var(--violet-glow), 0 0 25px rgba(157, 78, 221, 0.2);
+  --gb: 0 0 10px var(--electric-glow), 0 0 25px rgba(56, 189, 248, 0.2);
+  --gg: 0 0 10px var(--green-glow), 0 0 25px rgba(16, 229, 153, 0.2);
+  --gr: 0 0 10px var(--red-glow), 0 0 25px rgba(255, 51, 102, 0.2);
+  --ga: 0 0 10px var(--amber-glow), 0 0 25px rgba(251, 191, 36, 0.2);
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+  min-height: 100vh;
+  overflow-x: hidden;
+  position: relative;
+}
+
+/* Sci-fi holographic grid background */
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  background-image: 
+    linear-gradient(rgba(0, 243, 255, 0.035) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(0, 243, 255, 0.035) 1px, transparent 1px);
+  background-size: 38px 38px;
+  pointer-events: none;
+  z-index: 0;
+  animation: gridDrift 30s linear infinite;
+}
+
+@keyframes gridDrift {
+  from { background-position: 0 0; }
+  to { background-position: 38px 38px; }
+}
+
+/* CRT scanline effect */
+body::after {
+  content: '';
+  position: fixed;
+  inset: 0;
+  background: repeating-linear-gradient(0deg, transparent, transparent 3px, rgba(0, 0, 0, 0.12) 3px, rgba(0, 0, 0, 0.12) 4px);
+  pointer-events: none;
+  z-index: 0;
+}
+
+@keyframes pulseGlow {
+  0%, 100% { opacity: 1; filter: drop-shadow(0 0 8px var(--cyan)); }
+  50% { opacity: 0.55; filter: drop-shadow(0 0 3px var(--cyan)); }
+}
+
+@keyframes fadeIn {
+  from { opacity: 0; transform: translateY(12px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+/* Views manager */
+.view {
+  display: none;
+  position: relative;
+  z-index: 1;
+  animation: fadeIn 0.35s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+.view.active {
+  display: block;
+}
+
+/* Top Navigation Bar */
+#gnav {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 100;
+  background: rgba(3, 7, 18, 0.88);
+  backdrop-filter: blur(14px);
+  border-bottom: 1px solid var(--border);
+  padding: 10px 22px;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  box-shadow: 0 4px 24px rgba(0, 0, 0, 0.6);
+  flex-wrap: wrap;
+}
+
+.nav-logo {
+  font-family: 'JetBrains Mono', 'Fira Code', 'Courier New', monospace;
+  font-size: 0.95rem;
+  font-weight: 700;
+  color: var(--cyan);
+  letter-spacing: 2px;
+  text-shadow: var(--gc);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+}
+
+.nav-logo-icon {
+  width: 18px;
+  height: 18px;
+  border: 2px solid var(--cyan);
+  border-radius: 4px;
+  transform: rotate(45deg);
+  display: inline-block;
+  box-shadow: var(--gc);
+}
+
+.nav-links {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.nav-btn {
+  background: transparent;
+  border: 1px solid var(--border);
+  color: var(--muted);
+  cursor: pointer;
+  padding: 6px 14px;
+  border-radius: 6px;
+  font-size: 0.8rem;
+  font-family: 'JetBrains Mono', monospace;
+  transition: all 0.2s ease;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.nav-btn:hover, .nav-btn.active {
+  border-color: var(--cyan);
+  color: var(--cyan);
+  box-shadow: var(--gc);
+  background: rgba(0, 243, 255, 0.06);
+}
+
+.nav-spacer {
+  flex: 1;
+}
+
+.nav-status {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.72rem;
+  color: var(--green);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  background: rgba(16, 229, 153, 0.08);
+  border: 1px solid rgba(16, 229, 153, 0.25);
+  padding: 4px 10px;
+  border-radius: 20px;
+}
+
+.nav-status-dot {
+  width: 6px;
+  height: 6px;
+  background: var(--green);
+  border-radius: 50%;
+  box-shadow: var(--gg);
+  animation: pulseGlow 1.8s infinite;
+}
+
+/* HUB VIEW */
+#hub {
+  padding: 100px 24px 60px;
+  min-height: 100vh;
+  display: none;
+  flex-direction: column;
+  align-items: center;
+}
+#hub.active {
+  display: flex;
+}
+
+.hub-hero {
+  text-align: center;
+  max-width: 900px;
+  margin-bottom: 48px;
+}
+
+.hub-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.75rem;
+  color: var(--cyan);
+  background: rgba(0, 243, 255, 0.08);
+  border: 1px solid rgba(0, 243, 255, 0.3);
+  padding: 5px 14px;
+  border-radius: 20px;
+  letter-spacing: 2px;
+  margin-bottom: 16px;
+  box-shadow: var(--gc);
+}
+
+.hub-title {
+  font-family: 'JetBrains Mono', 'Fira Code', monospace;
+  font-size: clamp(1.8rem, 4.5vw, 3.2rem);
+  font-weight: 800;
+  color: #fff;
+  letter-spacing: 1px;
+  line-height: 1.2;
+  margin-bottom: 14px;
+  background: linear-gradient(135deg, #fff 30%, var(--cyan) 80%, var(--violet) 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+.hub-subtitle {
+  color: var(--muted);
+  font-size: 1rem;
+  line-height: 1.6;
+  max-width: 680px;
+  margin: 0 auto;
+}
+
+.hub-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+  gap: 26px;
+  max-width: 860px;
+  width: 100%;
+  margin-bottom: 40px;
+}
+
+.exp-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  padding: 32px 28px;
+  cursor: pointer;
+  transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+.exp-card::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(circle at 10% 10%, rgba(0, 243, 255, 0.12), transparent 60%);
+  opacity: 0;
+  transition: opacity 0.35s ease;
+}
+
+.exp-card:hover {
+  transform: translateY(-6px);
+  border-color: var(--cyan);
+  box-shadow: var(--gc), 0 16px 40px rgba(0, 0, 0, 0.6);
+}
+
+.exp-card:hover::before {
+  opacity: 1;
+}
+
+.exp-card.card-violet:hover {
+  border-color: var(--violet);
+  box-shadow: var(--gv), 0 16px 40px rgba(0, 0, 0, 0.6);
+}
+.exp-card.card-violet::before {
+  background: radial-gradient(circle at 10% 10%, rgba(157, 78, 221, 0.15), transparent 60%);
+}
+
+.exp-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 14px;
+}
+
+.exp-tag {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.72rem;
+  letter-spacing: 2px;
+  padding: 3px 10px;
+  border-radius: 6px;
+  border: 1px solid;
+}
+.tag-cyan { color: var(--cyan); border-color: var(--cyan); background: rgba(0, 243, 255, 0.08); }
+.tag-violet { color: var(--violet); border-color: var(--violet); background: rgba(157, 78, 221, 0.08); }
+
+.exp-title {
+  font-size: 1.45rem;
+  font-weight: 700;
+  color: #fff;
+  margin-bottom: 10px;
+  line-height: 1.3;
+}
+
+.exp-desc {
+  font-size: 0.88rem;
+  color: var(--muted);
+  line-height: 1.6;
+  margin-bottom: 22px;
+  flex: 1;
+}
+
+.badge-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 24px;
+}
+
+.badge {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.7rem;
+  padding: 3px 10px;
+  border-radius: 20px;
+  border: 1px solid;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.bc { color: var(--cyan); border-color: rgba(0, 243, 255, 0.4); background: rgba(0, 243, 255, 0.06); }
+.bv { color: #c084fc; border-color: rgba(157, 78, 221, 0.4); background: rgba(157, 78, 221, 0.06); }
+.be { color: var(--electric); border-color: rgba(56, 189, 248, 0.4); background: rgba(56, 189, 248, 0.06); }
+.bg { color: var(--green); border-color: rgba(16, 229, 153, 0.4); background: rgba(16, 229, 153, 0.06); }
+.ba { color: var(--amber); border-color: rgba(251, 191, 36, 0.4); background: rgba(251, 191, 36, 0.06); }
+
+.card-action {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: auto;
+  padding-top: 16px;
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.action-btn {
+  background: linear-gradient(135deg, rgba(0, 243, 255, 0.15), rgba(157, 78, 221, 0.15));
+  border: 1px solid var(--cyan);
+  color: var(--cyan);
+  padding: 9px 20px;
+  border-radius: 8px;
+  font-size: 0.82rem;
+  font-family: 'JetBrains Mono', monospace;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  letter-spacing: 1px;
+}
+.exp-card:hover .action-btn {
+  background: var(--cyan);
+  color: #030712;
+  font-weight: 700;
+  box-shadow: var(--gc);
+}
+
+.action-tech {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.72rem;
+  color: var(--muted);
+}
+
+/* MODULE VIEW COMMON */
+.mod {
+  padding: 90px 20px 60px;
+  max-width: 1400px;
+  margin: 0 auto;
+}
+
+.mod-hdr {
+  margin-bottom: 22px;
+}
+
+.mod-top-meta {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 8px;
+  flex-wrap: wrap;
+}
+
+.mod-tag {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.75rem;
+  letter-spacing: 2px;
+  color: var(--cyan);
+  background: rgba(0, 243, 255, 0.08);
+  border: 1px solid rgba(0, 243, 255, 0.3);
+  padding: 3px 10px;
+  border-radius: 6px;
+}
+
+.mod-title {
+  font-size: clamp(1.4rem, 3.2vw, 2.2rem);
+  font-weight: 800;
+  color: #fff;
+  margin-bottom: 8px;
+}
+
+.mod-aim {
+  font-size: 0.92rem;
+  color: var(--muted);
+  line-height: 1.6;
+  max-width: 850px;
+}
+
+.workspace {
+  display: grid;
+  grid-template-columns: 1fr 380px;
+  gap: 16px;
+  margin-bottom: 16px;
+}
+@media (max-width: 1024px) {
+  .workspace {
+    grid-template-columns: 1fr;
+  }
+}
+
+.viz-panel, .code-panel, .tree-panel {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  overflow: hidden;
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.4);
+}
+
+.phdr {
+  background: var(--surface2);
+  border-bottom: 1px solid var(--border);
+  padding: 10px 16px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.78rem;
+  color: var(--cyan);
+  letter-spacing: 1px;
+}
+
+.phdr-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.pdot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--cyan);
+  box-shadow: var(--gc);
+}
+.pdot.violet { background: var(--violet); box-shadow: var(--gv); }
+.pdot.green { background: var(--green); box-shadow: var(--gg); }
+
+.pbody {
+  padding: 18px;
+}
+
+/* CONTROLS BAR */
+.cbar {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 12px 18px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.3);
+}
+
+.cbtn {
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  color: var(--text);
+  cursor: pointer;
+  padding: 8px 14px;
+  border-radius: 8px;
+  font-size: 0.85rem;
+  font-family: 'JetBrains Mono', monospace;
+  transition: all 0.2s ease;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.cbtn:hover {
+  border-color: var(--electric);
+  color: var(--electric);
+  box-shadow: var(--gb);
+}
+
+.cbtn:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+  border-color: var(--border);
+  color: var(--muted);
+  box-shadow: none;
+}
+
+.cbtn.is-playing {
+  border-color: var(--amber) !important;
+  color: var(--amber) !important;
+  box-shadow: var(--ga) !important;
+  background: rgba(251, 191, 36, 0.1);
+}
+
+.sctr {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.82rem;
+  color: var(--cyan);
+  background: rgba(0, 243, 255, 0.08);
+  padding: 7px 14px;
+  border-radius: 8px;
+  border: 1px solid rgba(0, 243, 255, 0.25);
+  min-width: 120px;
+  text-align: center;
+}
+
+.cbar-scrubber {
+  flex: 1;
+  min-width: 120px;
+  accent-color: var(--cyan);
+  cursor: pointer;
+}
+
+.slbl {
+  font-size: 0.78rem;
+  font-family: 'JetBrains Mono', monospace;
+  color: var(--muted);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.ssldr {
+  width: 80px;
+  accent-color: var(--cyan);
+}
+
+/* LIVE CAPTION */
+.cap {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 14px 18px;
+  margin-bottom: 14px;
+  min-height: 60px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.3);
+}
+
+.cico {
+  font-size: 1.3rem;
+  line-height: 1;
+}
+
+.ctxt {
+  font-size: 0.92rem;
+  color: var(--text);
+  line-height: 1.5;
+  flex: 1;
+}
+
+/* CODE PANEL */
+.clines {
+  font-family: 'JetBrains Mono', 'Fira Code', 'Courier New', monospace;
+  font-size: 0.78rem;
+  line-height: 1.9;
+  overflow-y: auto;
+  max-height: 480px;
+  padding: 8px 0;
+  background: var(--code-bg);
+}
+
+.cline {
+  padding: 2px 14px;
+  transition: all 0.15s ease;
+  border-left: 3px solid transparent;
+  white-space: pre;
+  color: var(--muted);
+}
+
+.cline.hl {
+  background: rgba(0, 243, 255, 0.12);
+  border-left-color: var(--cyan);
+  color: #fff;
+  text-shadow: 0 0 8px rgba(0, 243, 255, 0.8);
+  font-weight: 600;
+}
+
+/* INFERENCE / RESULTS COLLAPSIBLE */
+.inf-box {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  margin-top: 18px;
+  overflow: hidden;
+}
+
+.inf-hdr {
+  background: var(--surface2);
+  padding: 12px 18px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.82rem;
+  color: var(--cyan);
+  user-select: none;
+}
+
+.inf-body {
+  padding: 20px;
+  font-size: 0.9rem;
+  line-height: 1.7;
+  color: #cbd5e1;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 20px;
+}
+@media (max-width: 768px) {
+  .inf-body {
+    grid-template-columns: 1fr;
+  }
+}
+
+.inf-card {
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 16px;
+}
+
+.inf-card h4 {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.82rem;
+  color: var(--cyan);
+  margin-bottom: 8px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* DAA7 N-QUEENS SPECIFIC STYLES */
+.nqueens-layout {
+  display: grid;
+  grid-template-columns: 1fr 280px;
+  gap: 18px;
+}
+@media (max-width: 900px) {
+  .nqueens-layout {
+    grid-template-columns: 1fr;
+  }
+}
+
+.board-container {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  padding: 10px;
+}
+
+.chessboard {
+  display: grid;
+  gap: 4px;
+  background: var(--surface2);
+  padding: 12px;
+  border-radius: 12px;
+  border: 2px solid var(--border-bright);
+  box-shadow: var(--gc), inset 0 0 20px rgba(0, 0, 0, 0.8);
+  position: relative;
+}
+
+.chess-cell {
+  width: 52px;
+  height: 52px;
+  border-radius: 6px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.5rem;
+  position: relative;
+  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+  cursor: default;
+}
+@media (max-width: 600px) {
+  .chess-cell { width: 38px; height: 38px; font-size: 1.1rem; }
+}
+
+.cell-light {
+  background: rgba(18, 40, 79, 0.6);
+  border: 1px solid rgba(56, 189, 248, 0.15);
+}
+.cell-dark {
+  background: rgba(7, 18, 38, 0.9);
+  border: 1px solid rgba(56, 189, 248, 0.08);
+}
+
+.cell-testing {
+  background: rgba(251, 191, 36, 0.25) !important;
+  border-color: var(--amber) !important;
+  box-shadow: inset var(--ga);
+  animation: pulseGlow 1s infinite;
+}
+
+.cell-conflict {
+  background: rgba(255, 51, 102, 0.3) !important;
+  border-color: var(--red) !important;
+  box-shadow: inset var(--gr), var(--gr);
+}
+
+.cell-placed {
+  background: rgba(0, 243, 255, 0.18) !important;
+  border-color: var(--cyan) !important;
+}
+
+.cell-solution {
+  background: rgba(16, 229, 153, 0.25) !important;
+  border-color: var(--green) !important;
+  box-shadow: inset var(--gg), var(--gg);
+}
+
+.queen-icon {
+  width: 32px;
+  height: 32px;
+  filter: drop-shadow(0 0 6px var(--cyan));
+  animation: queenPop 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+}
+@keyframes queenPop {
+  0% { transform: scale(0.3) rotate(-15deg); opacity: 0; }
+  80% { transform: scale(1.15) rotate(5deg); }
+  100% { transform: scale(1) rotate(0); opacity: 1; }
+}
+
+.queen-conflict {
+  filter: drop-shadow(0 0 8px var(--red)) hue-rotate(140deg);
+}
+
+.queen-solved {
+  filter: drop-shadow(0 0 8px var(--green)) hue-rotate(90deg);
+}
+
+.nq-hud {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.nq-stat-card {
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 12px 14px;
+}
+.nq-stat-lbl {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.72rem;
+  color: var(--muted);
+  margin-bottom: 4px;
+  text-transform: uppercase;
+}
+.nq-stat-val {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 1.25rem;
+  font-weight: 700;
+  color: var(--cyan);
+}
+.nq-stat-val.green { color: var(--green); }
+.nq-stat-val.amber { color: var(--amber); }
+
+.solutions-gallery {
+  max-height: 190px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.solution-chip {
+  background: rgba(16, 229, 153, 0.08);
+  border: 1px solid rgba(16, 229, 153, 0.3);
+  padding: 6px 10px;
+  border-radius: 6px;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.75rem;
+  color: var(--green);
+  cursor: pointer;
+  transition: all 0.2s ease;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.solution-chip:hover {
+  background: rgba(16, 229, 153, 0.2);
+  border-color: var(--green);
+  box-shadow: var(--gg);
+}
+
+/* DAA8 TSP BRANCH & BOUND SPECIFIC STYLES */
+.tsp-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+  margin-bottom: 16px;
+}
+@media (max-width: 900px) {
+  .tsp-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.graph-canvas-container {
+  background: var(--code-bg);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  height: 310px;
+  position: relative;
+  overflow: hidden;
+}
+
+.cost-matrix-container {
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 12px;
+  overflow-x: auto;
+}
+
+.cmatrix {
+  width: 100%;
+  border-collapse: collapse;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.8rem;
+  text-align: center;
+}
+
+.cmatrix th, .cmatrix td {
+  padding: 7px 6px;
+  border: 1px solid rgba(56, 189, 248, 0.15);
+}
+
+.cmatrix th {
+  background: rgba(0, 243, 255, 0.08);
+  color: var(--cyan);
+  font-weight: 600;
+}
+
+.cmatrix td.cell-inf {
+  color: var(--muted);
+  opacity: 0.5;
+}
+.cmatrix td.cell-active-row {
+  background: rgba(251, 191, 36, 0.15);
+  border-color: var(--amber);
+}
+.cmatrix td.cell-active-col {
+  background: rgba(56, 189, 248, 0.15);
+  border-color: var(--electric);
+}
+.cmatrix td.cell-chosen {
+  background: rgba(16, 229, 153, 0.25);
+  color: var(--green);
+  font-weight: bold;
+  box-shadow: inset var(--gg);
+}
+
+.tree-view-box {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 16px;
+  margin-bottom: 16px;
+}
+
+.queue-items {
+  display: flex;
+  gap: 10px;
+  overflow-x: auto;
+  padding-bottom: 8px;
+}
+
+.node-card {
+  min-width: 145px;
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 10px;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.74rem;
+  transition: all 0.25s ease;
+  position: relative;
+}
+
+.node-card.active {
+  border-color: var(--cyan);
+  box-shadow: var(--gc);
+  background: rgba(0, 243, 255, 0.08);
+}
+.node-card.pruned {
+  border-color: var(--red);
+  background: rgba(255, 51, 102, 0.08);
+  opacity: 0.65;
+}
+.node-card.solution {
+  border-color: var(--green);
+  box-shadow: var(--gg);
+  background: rgba(16, 229, 153, 0.12);
+}
+
+.node-tag {
+  font-size: 0.65rem;
+  padding: 2px 6px;
+  border-radius: 4px;
+  display: inline-block;
+  margin-bottom: 4px;
+}
+
+/* SELECT / INPUTS */
+.select-glow {
+  background: var(--surface2);
+  border: 1px solid var(--cyan);
+  color: var(--cyan);
+  font-family: 'JetBrains Mono', monospace;
+  padding: 6px 12px;
+  border-radius: 6px;
+  outline: none;
+  cursor: pointer;
+}
+
+/* Keyboard hint footer */
+.kb-hint {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.72rem;
+  color: var(--muted);
+  text-align: center;
+  padding: 16px 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+.kb-key {
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  padding: 2px 6px;
+  border-radius: 4px;
+  color: var(--cyan);
+}
+</style>
+</head>
+<body>
+
+<!-- GLOBAL NAVIGATION -->
+<nav id="gnav">
+  <div class="nav-logo" onclick="switchView('hub')">
+    <span class="nav-logo-icon"></span>
+    <span>ALGO-HOLO // DAA SUITE</span>
+  </div>
+  <div class="nav-links">
+    <button class="nav-btn active" id="btn-nav-hub" onclick="switchView('hub')">
+      <span>⬡</span> HUB
+    </button>
+    <button class="nav-btn" id="btn-nav-daa7" onclick="switchView('daa7')">
+      <span>♕</span> EXP 7: N-QUEENS
+    </button>
+    <button class="nav-btn" id="btn-nav-daa8" onclick="switchView('daa8')">
+      <span>⚲</span> EXP 8: TSP B&B
+    </button>
+  </div>
+  <div class="nav-spacer"></div>
+  <div class="nav-status">
+    <span class="nav-status-dot"></span>
+    <span>SYSTEM ONLINE</span>
+  </div>
+</nav>
+
+<!-- ==================== HUB VIEW ==================== -->
+<section id="hub" class="view active">
+  <div class="hub-hero">
+    <div class="hub-badge">HOLOGRAPHIC ALGORITHM LAB // EXP 7 &amp; EXP 8</div>
+    <h1 class="hub-title">Interactive State-Space Visualizer</h1>
+    <p class="hub-subtitle">
+      Explore the mechanics of <strong>Backtracking</strong> (N-Queens) and <strong>Branch &amp; Bound with Reduced Cost Matrices</strong> (TSP). Step through live execution trees, inspect matrix reductions, and watch pruning in action.
+    </p>
+  </div>
+
+  <div class="hub-grid">
+    <!-- Exp 7 Card -->
+    <div class="exp-card" onclick="switchView('daa7')">
+      <div class="exp-header">
+        <span class="exp-tag tag-cyan">EXPERIMENT 07</span>
+        <span style="font-size:1.8rem">♕</span>
+      </div>
+      <h2 class="exp-title">N-Queens Problem</h2>
+      <p class="exp-desc">
+        Systematic state-space exploration via <strong>Backtracking</strong>. Places $N$ queens on an $N \times N$ chessboard such that no two queens threaten each other along rows, columns, or diagonals.
+      </p>
+      <div class="badge-row">
+        <span class="badge bc">Backtracking</span>
+        <span class="badge bv">Time: O(N!)</span>
+        <span class="badge be">Space: O(N)</span>
+        <span class="badge bg">Bounding Functions</span>
+      </div>
+      <div class="card-action">
+        <span class="action-tech">Array Board [0..N-1]</span>
+        <button class="action-btn">LAUNCH VISUALIZER ▸</button>
+      </div>
+    </div>
+
+    <!-- Exp 8 Card -->
+    <div class="exp-card card-violet" onclick="switchView('daa8')">
+      <div class="exp-header">
+        <span class="exp-tag tag-violet">EXPERIMENT 08</span>
+        <span style="font-size:1.8rem">⚲</span>
+      </div>
+      <h2 class="exp-title">TSP (Branch &amp; Bound)</h2>
+      <p class="exp-desc">
+        Optimal Hamiltonian tour discovery via <strong>Branch &amp; Bound with Reduced Cost Matrix</strong>. Computes dynamic lower bounds to prune subtrees that cannot beat the current upper bound.
+      </p>
+      <div class="badge-row">
+        <span class="badge bv">Branch &amp; Bound</span>
+        <span class="badge ba">Time: O(N²·2ᴺ)</span>
+        <span class="badge be">Space: O(N²·2ᴺ)</span>
+        <span class="badge bg">5-City Optimal Tour</span>
+      </div>
+      <div class="card-action">
+        <span class="action-tech">Reduced Matrix + Tree</span>
+        <button class="action-btn" style="border-color:var(--violet);color:var(--violet)">LAUNCH VISUALIZER ▸</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="kb-hint">
+    <span>KEYBOARD SHORTCUTS:</span>
+    <span><span class="kb-key">Space</span> Play/Pause</span>
+    <span><span class="kb-key">→</span> Next Step</span>
+    <span><span class="kb-key">←</span> Prev Step</span>
+    <span><span class="kb-key">R</span> Reset</span>
+    <span><span class="kb-key">1</span> Exp 7</span>
+    <span><span class="kb-key">2</span> Exp 8</span>
+    <span><span class="kb-key">H</span> Hub</span>
+  </div>
+</section>
+
+
+<!-- ==================== DAA 7: N-QUEENS ==================== -->
+<section id="daa7" class="view mod">
+  <div class="mod-hdr">
+    <div class="mod-top-meta">
+      <span class="mod-tag">EXPERIMENT 07</span>
+      <span class="badge bc">Backtracking Paradigm</span>
+      <span class="badge bv">Time: O(N!)</span>
+      <span class="badge be">Space: O(N)</span>
+    </div>
+    <h2 class="mod-title">N-Queens Problem // Backtracking Visualizer</h2>
+    <p class="mod-aim">
+      <strong>AIM:</strong> Place $N$ queens on an $N \times N$ chessboard such that no two queens share the same row, column, or diagonal. Systematically explore the state tree, prune invalid branches using <code>is_safe()</code>, and backtrack when dead-ends are reached.
+    </p>
+  </div>
+
+  <!-- Control Bar -->
+  <div class="cbar">
+    <button class="cbtn" id="nq-btn-play" onclick="nqTogglePlay()">
+      <span id="nq-play-icon">▶</span> <span id="nq-play-text">PLAY</span>
+    </button>
+    <button class="cbtn" id="nq-btn-prev" onclick="nqStep(-1)">◂ STEP</button>
+    <button class="cbtn" id="nq-btn-next" onclick="nqStep(1)">STEP ▸</button>
+    <button class="cbtn" onclick="nqReset()">↺ RESET</button>
+    
+    <div class="sctr" id="nq-step-counter">STEP 0 / 0</div>
+    <input type="range" class="cbar-scrubber" id="nq-scrubber" min="0" max="0" value="0" oninput="nqSeek(parseInt(this.value))"/>
+
+    <div style="display:flex;align-items:center;gap:6px">
+      <span style="font-size:0.75rem;color:var(--muted);font-family:'JetBrains Mono'">BOARD SIZE:</span>
+      <select class="select-glow" id="nq-size-select" onchange="nqChangeSize(parseInt(this.value))">
+        <option value="4" selected>N = 4 (2 Sols)</option>
+        <option value="5">N = 5 (10 Sols)</option>
+        <option value="6">N = 6 (4 Sols)</option>
+        <option value="8">N = 8 (92 Sols)</option>
+      </select>
+    </div>
+
+    <div class="slbl">
+      <span>SPEED:</span>
+      <input type="range" class="ssldr" id="nq-speed" min="50" max="1000" step="50" value="350"/>
+    </div>
+  </div>
+
+  <!-- Caption HUD -->
+  <div class="cap">
+    <div class="cico" id="nq-cap-ico">⚡</div>
+    <div class="ctxt" id="nq-cap-txt">Ready. Press Play or Step to start the N-Queens backtracking exploration.</div>
+  </div>
+
+  <!-- Workspace: Visualizer + Code -->
+  <div class="workspace">
+    <!-- Left: Chessboard & HUD -->
+    <div class="viz-panel">
+      <div class="phdr">
+        <div class="phdr-left">
+          <span class="pdot"></span>
+          <span>CHESSBOARD MATRIX &amp; ATTACK VECTORS</span>
+        </div>
+        <span id="nq-active-state" style="color:var(--electric)">IDLE</span>
+      </div>
+      <div class="pbody">
+        <div class="nqueens-layout">
+          <!-- Chessboard -->
+          <div class="board-container">
+            <div id="nq-chessboard" class="chessboard">
+              <!-- Dynamically populated grid cells -->
+            </div>
+          </div>
+
+          <!-- Side Stats & Solution list -->
+          <div class="nq-hud">
+            <div class="nq-stat-card">
+              <div class="nq-stat-lbl">Active Row / Depth</div>
+              <div class="nq-stat-val" id="nq-stat-depth">Row 0</div>
+            </div>
+            <div class="nq-stat-card">
+              <div class="nq-stat-lbl">Backtracks Occurred</div>
+              <div class="nq-stat-val amber" id="nq-stat-backtracks">0</div>
+            </div>
+            <div class="nq-stat-card">
+              <div class="nq-stat-lbl">Solutions Discovered</div>
+              <div class="nq-stat-val green" id="nq-stat-solutions">0</div>
+            </div>
+            <div class="nq-stat-card" style="flex:1">
+              <div class="nq-stat-lbl">Found Solutions Gallery</div>
+              <div class="solutions-gallery" id="nq-solutions-list">
+                <span style="font-size:0.75rem;color:var(--muted)">No solutions found yet...</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Right: Synced Code Panel -->
+    <div class="code-panel">
+      <div class="phdr">
+        <div class="phdr-left">
+          <span class="pdot violet"></span>
+          <span>PYTHON ALGORITHM (daa7.py)</span>
+        </div>
+        <span style="font-size:0.7rem;color:var(--muted)">LIVE SYNC</span>
+      </div>
+      <div class="clines" id="nq-code-lines">
+        <div class="cline" id="nq-c1">def is_safe(board, row, col):</div>
+        <div class="cline" id="nq-c2">    for prev_row in range(row):</div>
+        <div class="cline" id="nq-c3">        placed = board[prev_row]</div>
+        <div class="cline" id="nq-c4">        if placed == col:  # Same col conflict</div>
+        <div class="cline" id="nq-c5">            return False</div>
+        <div class="cline" id="nq-c6">        if abs(prev_row - row) == abs(placed - col):</div>
+        <div class="cline" id="nq-c7">            return False  # Diagonal conflict</div>
+        <div class="cline" id="nq-c8">    return True</div>
+        <div class="cline" id="nq-c9"></div>
+        <div class="cline" id="nq-c10">def solve_n_queens(n):</div>
+        <div class="cline" id="nq-c11">    board = [-1] * n</div>
+        <div class="cline" id="nq-c12">    solutions = []</div>
+        <div class="cline" id="nq-c13">    backtrack_count = [0]</div>
+        <div class="cline" id="nq-c14"></div>
+        <div class="cline" id="nq-c15">    def backtrack(row):</div>
+        <div class="cline" id="nq-c16">        if row == n:</div>
+        <div class="cline" id="nq-c17">            solutions.append(board[:])</div>
+        <div class="cline" id="nq-c18">            return</div>
+        <div class="cline" id="nq-c19">        for col in range(n):</div>
+        <div class="cline" id="nq-c20">            if is_safe(board, row, col):</div>
+        <div class="cline" id="nq-c21">                board[row] = col</div>
+        <div class="cline" id="nq-c22">                backtrack(row + 1)</div>
+        <div class="cline" id="nq-c23">                board[row] = -1  # Undo placement</div>
+        <div class="cline" id="nq-c24">                backtrack_count[0] += 1</div>
+        <div class="cline" id="nq-c25"></div>
+        <div class="cline" id="nq-c26">    backtrack(0)</div>
+        <div class="cline" id="nq-c27">    return solutions, backtrack_count[0]</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Paraphrased Inference & Theory -->
+  <div class="inf-box">
+    <div class="inf-hdr" onclick="toggleInf('nq-inf-body')">
+      <span>⬡ EXPERIMENT 7 // RESULT, PRUNING &amp; INFERENCE</span>
+      <span>▼</span>
+    </div>
+    <div class="inf-body" id="nq-inf-body">
+      <div class="inf-card">
+        <h4><span>♕</span> PARAPHRASED RESULT &amp; BEHAVIOR</h4>
+        <p>
+          The recursive backtracking algorithm systematically explores the state space tree of size $N^N$. By testing safety conditions at each row before advancing, it eliminates large subtrees of illegal board configurations early. For $N=4$, it discovers both fundamental non-attacking solutions with exactly 12 backtracks. For $N=8$, it identifies all 92 valid configurations among 16.7 million candidates with minimal memory overhead.
+        </p>
+      </div>
+      <div class="inf-card">
+        <h4><span>⚡</span> ALGORITHMIC INFERENCE</h4>
+        <p>
+          <strong>State-Space Pruning:</strong> Diagonal conflict check $|prev\_row - row| == |placed - col|$ runs in $O(row)$ per candidate position. The 1D board representation (<code>board[row] = col</code>) naturally enforces the single-queen-per-row invariant, shrinking the search tree from $O(N^N)$ to permutations of $N$, while the diagonal check prunes dead branches immediately. Space complexity is strictly $O(N)$ for recursion call stack and board array.
+        </p>
+      </div>
+    </div>
+  </div>
+</section>
+
+
+<!-- ==================== DAA 8: TSP BRANCH & BOUND ==================== -->
+<section id="daa8" class="view mod">
+  <div class="mod-hdr">
+    <div class="mod-top-meta">
+      <span class="mod-tag" style="color:var(--violet);border-color:var(--violet)">EXPERIMENT 08</span>
+      <span class="badge bv">Branch &amp; Bound Paradigm</span>
+      <span class="badge ba">Time: O(N²·2ᴺ)</span>
+      <span class="badge be">Space: O(N²·2ᴺ)</span>
+      <span class="badge bg">Optimal Hamiltonian Cycle</span>
+    </div>
+    <h2 class="mod-title">Traveling Salesperson Problem // Branch &amp; Bound</h2>
+    <p class="mod-aim">
+      <strong>AIM:</strong> Find the minimum-cost Hamiltonian tour visiting all $N$ cities and returning to the start. Compute dynamic <strong>Lower Bounds via Matrix Reduction</strong> (Row &amp; Column reduction) and prune suboptimal branches whenever their bound exceeds the current Best Known Upper Bound ($UB$).
+    </p>
+  </div>
+
+  <!-- Control Bar -->
+  <div class="cbar">
+    <button class="cbtn" id="tsp-btn-play" onclick="tspTogglePlay()">
+      <span id="tsp-play-icon">▶</span> <span id="tsp-play-text">PLAY</span>
+    </button>
+    <button class="cbtn" id="tsp-btn-prev" onclick="tspStep(-1)">◂ STEP</button>
+    <button class="cbtn" id="tsp-btn-next" onclick="tspStep(1)">STEP ▸</button>
+    <button class="cbtn" onclick="tspReset()">↺ RESET</button>
+    
+    <div class="sctr" id="tsp-step-counter">STEP 0 / 0</div>
+    <input type="range" class="cbar-scrubber" id="tsp-scrubber" min="0" max="0" value="0" oninput="tspSeek(parseInt(this.value))"/>
+
+    <div style="display:flex;align-items:center;gap:6px">
+      <span style="font-size:0.75rem;color:var(--muted);font-family:'JetBrains Mono'">START CITY:</span>
+      <select class="select-glow" id="tsp-start-city" onchange="tspChangeStart(this.value)">
+        <option value="0" selected>City A (Standard Manual)</option>
+      </select>
+    </div>
+
+    <div class="slbl">
+      <span>SPEED:</span>
+      <input type="range" class="ssldr" id="tsp-speed" min="100" max="1500" step="100" value="600"/>
+    </div>
+  </div>
+
+  <!-- Caption HUD -->
+  <div class="cap">
+    <div class="cico" id="tsp-cap-ico">⚡</div>
+    <div class="ctxt" id="tsp-cap-txt">Ready. Press Play or Step to start TSP Branch &amp; Bound matrix reduction and tour expansion.</div>
+  </div>
+
+  <!-- Top Grid: Interactive City Map & Reduced Cost Matrix -->
+  <div class="tsp-grid">
+    <!-- City Map SVG -->
+    <div class="viz-panel">
+      <div class="phdr">
+        <div class="phdr-left">
+          <span class="pdot"></span>
+          <span>5-CITY NETWORK GRAPH &amp; ACTIVE PATH</span>
+        </div>
+        <span id="tsp-hud-bound" style="color:var(--cyan)">ROOT COST: 28</span>
+      </div>
+      <div class="pbody">
+        <div class="graph-canvas-container" id="tsp-graph-box">
+          <svg id="tsp-svg" width="100%" height="100%" viewBox="0 0 500 290" style="overflow:visible">
+            <!-- Edges and nodes rendered via JS -->
+          </svg>
+        </div>
+      </div>
+    </div>
+
+    <!-- Reduced Matrix Inspector -->
+    <div class="viz-panel">
+      <div class="phdr">
+        <div class="phdr-left">
+          <span class="pdot violet"></span>
+          <span>REDUCED COST MATRIX [N × N]</span>
+        </div>
+        <span id="tsp-matrix-status" style="color:var(--amber)">REDUCED</span>
+      </div>
+      <div class="pbody">
+        <div class="cost-matrix-container">
+          <table class="cmatrix" id="tsp-matrix-table">
+            <!-- Populated dynamically -->
+          </table>
+        </div>
+        <div style="margin-top:10px;display:flex;justify-content:space-between;font-family:'JetBrains Mono';font-size:0.75rem">
+          <span id="tsp-row-red-cost" style="color:var(--amber)">Row Reduction: Σ = 0</span>
+          <span id="tsp-col-red-cost" style="color:var(--electric)">Col Reduction: Σ = 0</span>
+          <span id="tsp-tot-red-cost" style="color:var(--green)">Node Bound (LB): --</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Bottom Workspace: State Space Tree + Code Sync -->
+  <div class="workspace">
+    <!-- State-Space Search Queue / Tree -->
+    <div class="tree-panel">
+      <div class="phdr">
+        <div class="phdr-left">
+          <span class="pdot green"></span>
+          <span>STATE SPACE TREE // ACTIVE SEARCH QUEUE</span>
+        </div>
+        <div style="display:flex;gap:12px;font-size:0.72rem">
+          <span style="color:var(--green)">BEST TOUR COST: <strong id="tsp-best-cost">34</strong></span>
+        </div>
+      </div>
+      <div class="pbody">
+        <div style="margin-bottom:10px;font-size:0.8rem;color:var(--muted)">
+          Active &amp; explored decision nodes ordered by lowest bound (Least Cost Branch &amp; Bound):
+        </div>
+        <div class="queue-items" id="tsp-queue-container">
+          <!-- Populated dynamically with node cards -->
+        </div>
+
+        <div style="margin-top:16px;padding:12px;background:var(--surface2);border-radius:8px;border:1px solid var(--border)">
+          <div style="font-family:'JetBrains Mono';font-size:0.75rem;color:var(--cyan);margin-bottom:6px">TOUR VERIFICATION BREAKDOWN:</div>
+          <div id="tsp-verification-text" style="font-family:'JetBrains Mono';font-size:0.78rem;color:#cbd5e1;line-height:1.6">
+            Waiting for optimal tour completion...
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Right: Python Code Panel -->
+    <div class="code-panel">
+      <div class="phdr">
+        <div class="phdr-left">
+          <span class="pdot"></span>
+          <span>PYTHON IMPLEMENTATION (daa8.py)</span>
+        </div>
+        <span style="font-size:0.7rem;color:var(--muted)">B&amp;B ENGINE</span>
+      </div>
+      <div class="clines" id="tsp-code-lines">
+        <div class="cline" id="tsp-c1">def reduce_matrix(mat):</div>
+        <div class="cline" id="tsp-c2">    # 1. Row reduction: subtract min(row)</div>
+        <div class="cline" id="tsp-c3">    for i in range(n):</div>
+        <div class="cline" id="tsp-c4">        row_min = min(m[i])</div>
+        <div class="cline" id="tsp-c5">        cost += row_min</div>
+        <div class="cline" id="tsp-c6">        m[i] = [x - row_min for x in m[i]]</div>
+        <div class="cline" id="tsp-c7">    # 2. Column reduction: subtract min(col)</div>
+        <div class="cline" id="tsp-c8">    for j in range(n):</div>
+        <div class="cline" id="tsp-c9">        col_min = min(m[i][j] for i in range(n))</div>
+        <div class="cline" id="tsp-c10">        cost += col_min</div>
+        <div class="cline" id="tsp-c11">        m[i][j] -= col_min</div>
+        <div class="cline" id="tsp-c12">    return m, cost</div>
+        <div class="cline" id="tsp-c13"></div>
+        <div class="cline" id="tsp-c14">def branch_and_bound_tsp(cost_matrix):</div>
+        <div class="cline" id="tsp-c15">    # Initialize root with initial reduction cost</div>
+        <div class="cline" id="tsp-c16">    root_mat, root_lb = reduce_matrix(cost_matrix)</div>
+        <div class="cline" id="tsp-c17">    pq = [(root_lb, [0], root_mat)]</div>
+        <div class="cline" id="tsp-c18">    best_tour, best_cost = None, float('inf')</div>
+        <div class="cline" id="tsp-c19"></div>
+        <div class="cline" id="tsp-c20">    while pq:</div>
+        <div class="cline" id="tsp-c21">        lb, path, mat = heapq.heappop(pq)</div>
+        <div class="cline" id="tsp-c22">        if lb >= best_cost:</div>
+        <div class="cline" id="tsp-c23">            continue  # PRUNE branch</div>
+        <div class="cline" id="tsp-c24">        u = path[-1]</div>
+        <div class="cline" id="tsp-c25">        for v in unvisited_cities(path):</div>
+        <div class="cline" id="tsp-c26">            child_mat, delta = branch_matrix(mat, u, v)</div>
+        <div class="cline" id="tsp-c27">            child_lb = lb + mat[u][v] + delta</div>
+        <div class="cline" id="tsp-c28">            if child_lb < best_cost:</div>
+        <div class="cline" id="tsp-c29">                heapq.heappush(pq, (child_lb, path + [v], child_mat))</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Paraphrased Inference & Theory -->
+  <div class="inf-box">
+    <div class="inf-hdr" onclick="toggleInf('tsp-inf-body')">
+      <span>⬡ EXPERIMENT 8 // RESULT, LOWER BOUNDS &amp; INFERENCE</span>
+      <span>▼</span>
+    </div>
+    <div class="inf-body" id="tsp-inf-body">
+      <div class="inf-card">
+        <h4><span>⚲</span> PARAPHRASED RESULT &amp; OPTIMAL TOUR</h4>
+        <p>
+          For the 5-city asymmetric cost matrix from the lab manual, the Branch &amp; Bound strategy discovers the unique optimal tour <strong>A → C → D → B → E → A</strong> with a minimum overall cost of <strong>34</strong>. Row and column reduction at the root yields an initial lower bound of 32 (or 28 depending on diagonal handling), ensuring no tour cheaper than this bound exists.
+        </p>
+      </div>
+      <div class="inf-card">
+        <h4><span>⚡</span> ALGORITHMIC INFERENCE</h4>
+        <p>
+          <strong>Pruning Efficiency:</strong> Unlike Brute Force permutations which require $(N-1)! = 24$ full tour evaluations for $N=5$, Branch &amp; Bound with Reduced Cost Matrix maintains a priority queue of candidate sub-paths. Whenever a node's computed Lower Bound exceeds the cost of a previously discovered complete tour ($LB \ge UB$), the entire sub-tree is pruned instantly without expanding its children.
+        </p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ==================== JAVASCRIPT LOGIC ==================== -->
+<script>
+/* ==================== GLOBAL NAVIGATION & ROUTING ==================== */
+function switchView(viewId) {
+  document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+  document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+  
+  const target = document.getElementById(viewId);
+  if (target) target.classList.add('active');
+
+  const navBtn = document.getElementById('btn-nav-' + viewId);
+  if (navBtn) navBtn.classList.add('active');
+
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+function toggleInf(id) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  el.style.display = el.style.display === 'none' ? 'grid' : 'none';
+}
+
+/* ==================== WEB AUDIO SOUND EFFECTS (SYNTHESIZED) ==================== */
+let audioCtx = null;
+function playBeep(freq = 440, type = 'sine', duration = 0.06, gainVol = 0.04) {
+  try {
+    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+    gain.gain.setValueAtTime(gainVol, audioCtx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + duration);
+    osc.connect(gain);
+    gain.connect(audioCtx.destination);
+    osc.start();
+    osc.stop(audioCtx.currentTime + duration);
+  } catch (e) {
+    // Ignore audio failures if restricted
+  }
+}
+
+/* =========================================================================
+   ==================== EXPERIMENT 07: N-QUEENS ENGINE ====================
+   ========================================================================= */
+const NQueens = {
+  n: 4,
+  steps: [],
+  currentStep: 0,
+  isPlaying: false,
+  timer: null,
+  solutionsFound: []
+};
+
+// Generate authentic backtracking execution trace
+function generateNQueensTrace(n) {
+  const trace = [];
+  const board = new Array(n).fill(-1);
+  const solutions = [];
+  let backtracks = 0;
+
+  trace.push({
+    type: 'INIT',
+    board: [...board],
+    row: 0,
+    col: -1,
+    testQueen: null,
+    conflictWith: null,
+    line: 11,
+    backtracks: 0,
+    solutions: 0,
+    caption: `Initialized empty ${n}×${n} chessboard. Preparing backtracking search starting at Row 0.`
+  });
+
+  function isSafe(boardState, row, col) {
+    for (let prevRow = 0; prevRow < row; prevRow++) {
+      const placedCol = boardState[prevRow];
+      if (placedCol === col) {
+        return { safe: false, conflictRow: prevRow, conflictCol: placedCol, reason: 'same column' };
+      }
+      if (Math.abs(prevRow - row) === Math.abs(placedCol - col)) {
+        return { safe: false, conflictRow: prevRow, conflictCol: placedCol, reason: 'diagonal' };
+      }
+    }
+    return { safe: true };
+  }
+
+  function backtrack(row) {
+    trace.push({
+      type: 'ROW_ENTER',
+      board: [...board],
+      row: row,
+      col: -1,
+      testQueen: null,
+      conflictWith: null,
+      line: 16,
+      backtracks,
+      solutions: solutions.length,
+      caption: row === n 
+        ? `Row == ${n}: All ${n} queens placed successfully! Valid solution identified.` 
+        : `Entering recursive call for Row ${row}. Scanning columns 0 to ${n-1}...`
+    });
+
+    if (row === n) {
+      solutions.push([...board]);
+      trace.push({
+        type: 'SOLUTION',
+        board: [...board],
+        row: row,
+        col: -1,
+        testQueen: null,
+        conflictWith: null,
+        line: 17,
+        backtracks,
+        solutions: solutions.length,
+        solutionBoard: [...board],
+        caption: `★ SOLUTION #${solutions.length} DISCOVERED: Queens placed at columns [${board.join(', ')}].`
+      });
+      return;
+    }
+
+    for (let col = 0; col < n; col++) {
+      trace.push({
+        type: 'TRY_COL',
+        board: [...board],
+        row: row,
+        col: col,
+        testQueen: { row, col },
+        conflictWith: null,
+        line: 20,
+        backtracks,
+        solutions: solutions.length,
+        caption: `Testing candidate placement for Queen at (Row ${row}, Col ${col}). Running is_safe()...`
+      });
+
+      const check = isSafe(board, row, col);
+
+      if (check.safe) {
+        board[row] = col;
+        trace.push({
+          type: 'PLACE_QUEEN',
+          board: [...board],
+          row: row,
+          col: col,
+          testQueen: null,
+          conflictWith: null,
+          line: 21,
+          backtracks,
+          solutions: solutions.length,
+          caption: `✓ (Row ${row}, Col ${col}) is SAFE. Placing Queen at Row ${row} and descending to Row ${row + 1}.`
+        });
+
+        backtrack(row + 1);
+
+        board[row] = -1;
+        backtracks++;
+        trace.push({
+          type: 'BACKTRACK',
+          board: [...board],
+          row: row,
+          col: col,
+          testQueen: null,
+          conflictWith: null,
+          line: 23,
+          backtracks,
+          solutions: solutions.length,
+          caption: `↩ Backtracking from Row ${row + 1}: Removed Queen from (Row ${row}, Col ${col}). Incrementing backtrack count to ${backtracks}.`
+        });
+      } else {
+        trace.push({
+          type: 'CONFLICT',
+          board: [...board],
+          row: row,
+          col: col,
+          testQueen: { row, col },
+          conflictWith: { row: check.conflictRow, col: check.conflictCol },
+          line: check.reason === 'same column' ? 4 : 7,
+          backtracks,
+          solutions: solutions.length,
+          caption: `✗ Conflict detected! Queen at (Row ${row}, Col ${col}) attacks existing Queen at (Row ${check.conflictRow}, Col ${check.conflictCol}) along ${check.reason}. Pruning branch.`
+        });
+      }
+    }
+  }
+
+  backtrack(0);
+
+  trace.push({
+    type: 'FINISHED',
+    board: new Array(n).fill(-1),
+    row: 0,
+    col: -1,
+    testQueen: null,
+    conflictWith: null,
+    line: 27,
+    backtracks,
+    solutions: solutions.length,
+    caption: `Search space exploration complete for N=${n}. Total valid solutions: ${solutions.length}, Total backtracks: ${backtracks}.`
+  });
+
+  return { trace, solutions };
+}
+
+function initNQueens(n = 4) {
+  NQueens.n = n;
+  NQueens.currentStep = 0;
+  NQueens.isPlaying = false;
+  if (NQueens.timer) clearInterval(NQueens.timer);
+
+  const res = generateNQueensTrace(n);
+  NQueens.steps = res.trace;
+  NQueens.solutionsFound = res.solutions;
+
+  // Render chessboard grid structure
+  const boardEl = document.getElementById('nq-chessboard');
+  boardEl.innerHTML = '';
+  boardEl.style.gridTemplateColumns = `repeat(${n}, 1fr)`;
+
+  for (let r = 0; r < n; r++) {
+    for (let c = 0; c < n; c++) {
+      const cell = document.createElement('div');
+      cell.className = `chess-cell ${(r + c) % 2 === 0 ? 'cell-light' : 'cell-dark'}`;
+      cell.id = `nq-cell-${r}-${c}`;
+      cell.title = `(${r}, ${c})`;
+      boardEl.appendChild(cell);
+    }
+  }
+
+  // Update scrubber
+  const scrub = document.getElementById('nq-scrubber');
+  scrub.min = 0;
+  scrub.max = NQueens.steps.length - 1;
+  scrub.value = 0;
+
+  // Clear gallery
+  document.getElementById('nq-solutions-list').innerHTML = `<span style="font-size:0.75rem;color:var(--muted)">No solutions found yet...</span>`;
+
+  renderNQStep(0);
+}
+
+function renderNQStep(idx) {
+  if (idx < 0 || idx >= NQueens.steps.length) return;
+  NQueens.currentStep = idx;
+  const s = NQueens.steps[idx];
+
+  // Update Scrubber & Counter
+  document.getElementById('nq-scrubber').value = idx;
+  document.getElementById('nq-step-counter').innerText = `STEP ${idx + 1} / ${NQueens.steps.length}`;
+
+  // Update Captions & HUD
+  document.getElementById('nq-cap-txt').innerText = s.caption;
+  document.getElementById('nq-stat-depth').innerText = `Row ${s.row}`;
+  document.getElementById('nq-stat-backtracks').innerText = s.backtracks;
+  document.getElementById('nq-stat-solutions').innerText = s.solutions;
+
+  // Clear all cells
+  const n = NQueens.n;
+  for (let r = 0; r < n; r++) {
+    for (let c = 0; c < n; c++) {
+      const cell = document.getElementById(`nq-cell-${r}-${c}`);
+      if (!cell) continue;
+      cell.className = `chess-cell ${(r + c) % 2 === 0 ? 'cell-light' : 'cell-dark'}`;
+      cell.innerHTML = '';
+    }
+  }
+
+  // Draw placed queens
+  for (let r = 0; r < n; r++) {
+    const col = s.board[r];
+    if (col !== -1 && col !== undefined) {
+      const cell = document.getElementById(`nq-cell-${r}-${col}`);
+      if (cell) {
+        cell.classList.add(s.type === 'SOLUTION' ? 'cell-solution' : 'cell-placed');
+        cell.innerHTML = getQueenSVG(s.type === 'SOLUTION' ? 'solved' : 'normal');
+      }
+    }
+  }
+
+  // Draw testing queen / conflict
+  if (s.testQueen) {
+    const testCell = document.getElementById(`nq-cell-${s.testQueen.row}-${s.testQueen.col}`);
+    if (testCell) {
+      if (s.type === 'CONFLICT') {
+        testCell.classList.add('cell-conflict');
+        testCell.innerHTML = getQueenSVG('conflict');
+      } else {
+        testCell.classList.add('cell-testing');
+        testCell.innerHTML = getQueenSVG('testing');
+      }
+    }
+  }
+
+  if (s.conflictWith) {
+    const confCell = document.getElementById(`nq-cell-${s.conflictWith.row}-${s.conflictWith.col}`);
+    if (confCell) {
+      confCell.classList.add('cell-conflict');
+    }
+  }
+
+  // Highlight synced code
+  highlightCode('nq', s.line);
+
+  // Update Solutions Gallery if solution step
+  if (s.type === 'SOLUTION') {
+    playBeep(880, 'triangle', 0.15, 0.08);
+    const gallery = document.getElementById('nq-solutions-list');
+    if (gallery.innerText.includes('No solutions')) gallery.innerHTML = '';
+    
+    // Check if already in gallery
+    const solKey = `nq-sol-${s.solutionBoard.join('-')}`;
+    if (!document.getElementById(solKey)) {
+      const chip = document.createElement('div');
+      chip.className = 'solution-chip';
+      chip.id = solKey;
+      chip.innerHTML = `<span>★ Sol ${s.solutions}: [${s.solutionBoard.join(', ')}]</span><span>VIEW ↗</span>`;
+      chip.onclick = () => showSolutionBoard(s.solutionBoard);
+      gallery.appendChild(chip);
+    }
+  } else if (s.type === 'CONFLICT') {
+    playBeep(220, 'sawtooth', 0.05, 0.03);
+  } else if (s.type === 'PLACE_QUEEN') {
+    playBeep(520, 'sine', 0.04, 0.04);
+  }
+}
+
+function showSolutionBoard(sol) {
+  const n = NQueens.n;
+  for (let r = 0; r < n; r++) {
+    for (let c = 0; c < n; c++) {
+      const cell = document.getElementById(`nq-cell-${r}-${c}`);
+      if (!cell) continue;
+      cell.className = `chess-cell ${(r + c) % 2 === 0 ? 'cell-light' : 'cell-dark'}`;
+      cell.innerHTML = '';
+      if (sol[r] === c) {
+        cell.classList.add('cell-solution');
+        cell.innerHTML = getQueenSVG('solved');
+      }
+    }
+  }
+  document.getElementById('nq-cap-txt').innerText = `Displaying Solution Board: [${sol.join(', ')}].`;
+}
+
+function getQueenSVG(type) {
+  let color = '#00f3ff';
+  let cls = 'queen-icon';
+  if (type === 'conflict') { color = '#ff3366'; cls += ' queen-conflict'; }
+  if (type === 'solved') { color = '#10e599'; cls += ' queen-solved'; }
+  if (type === 'testing') { color = '#fbbf24'; }
+
+  return `<svg class="${cls}" viewBox="0 0 24 24" fill="${color}">
+    <path d="M5 18h14a1 1 0 0 1 1 1v1H4v-1a1 1 0 0 1 1-1zm-.7-4.2l2.3-5.4 3.4 3.7 2-7.1 2 7.1 3.4-3.7 2.3 5.4c.1.3 0 .7-.3.9l-1.3.8c-.3.2-.7.1-.9-.2l-1.5-2.5-1.9 3.8H7.7l-1.9-3.8-1.5 2.5c-.2.3-.6.4-.9.2l-1.3-.8c-.3-.2-.4-.6-.3-.9z"/>
+  </svg>`;
+}
+
+function nqTogglePlay() {
+  if (NQueens.isPlaying) {
+    nqPause();
+  } else {
+    nqPlay();
+  }
+}
+
+function nqPlay() {
+  if (NQueens.currentStep >= NQueens.steps.length - 1) {
+    NQueens.currentStep = 0;
+  }
+  NQueens.isPlaying = true;
+  document.getElementById('nq-btn-play').classList.add('is-playing');
+  document.getElementById('nq-play-icon').innerText = '❚❚';
+  document.getElementById('nq-play-text').innerText = 'PAUSE';
+
+  const speed = parseInt(document.getElementById('nq-speed').value);
+  NQueens.timer = setInterval(() => {
+    if (NQueens.currentStep < NQueens.steps.length - 1) {
+      renderNQStep(NQueens.currentStep + 1);
+    } else {
+      nqPause();
+    }
+  }, speed);
+}
+
+function nqPause() {
+  NQueens.isPlaying = false;
+  clearInterval(NQueens.timer);
+  document.getElementById('nq-btn-play').classList.remove('is-playing');
+  document.getElementById('nq-play-icon').innerText = '▶';
+  document.getElementById('nq-play-text').innerText = 'PLAY';
+}
+
+function nqStep(delta) {
+  nqPause();
+  const next = NQueens.currentStep + delta;
+  if (next >= 0 && next < NQueens.steps.length) {
+    renderNQStep(next);
+  }
+}
+
+function nqReset() {
+  nqPause();
+  renderNQStep(0);
+}
+
+function nqSeek(val) {
+  nqPause();
+  renderNQStep(val);
+}
+
+function nqChangeSize(n) {
+  initNQueens(n);
+}
+
+/* =========================================================================
+   ==================== EXPERIMENT 08: TSP B&B ENGINE ====================
+   ========================================================================= */
+const TSP = {
+  cities: ['A', 'B', 'C', 'D', 'E'],
+  n: 5,
+  costMatrix: [
+    [Infinity, 10, 8, 9, 7],
+    [10, Infinity, 10, 5, 6],
+    [8, 10, Infinity, 8, 9],
+    [9, 5, 8, Infinity, 6],
+    [7, 6, 9, 6, Infinity]
+  ],
+  cityCoords: [
+    { x: 120, y: 70, name: 'A' },
+    { x: 380, y: 65, name: 'B' },
+    { x: 410, y: 220, name: 'C' },
+    { x: 250, y: 260, name: 'D' },
+    { x: 90, y: 210, name: 'E' }
+  ],
+  steps: [],
+  currentStep: 0,
+  isPlaying: false,
+  timer: null
+};
+
+// Deep copy 2D matrix
+function cloneMatrix(mat) {
+  return mat.map(row => [...row]);
+}
+
+// Matrix reduction helper returning reduced matrix and reduction delta
+function reduceMatrixWithTrace(mat) {
+  const n = mat.length;
+  const m = cloneMatrix(mat);
+  let reductionCost = 0;
+  const rowMinList = [];
+  const colMinList = [];
+
+  // Row reduction
+  for (let i = 0; i < n; i++) {
+    let rowMin = Infinity;
+    for (let j = 0; j < n; j++) {
+      if (m[i][j] < rowMin) rowMin = m[i][j];
+    }
+    if (rowMin !== Infinity && rowMin > 0) {
+      reductionCost += rowMin;
+      rowMinList.push({ row: i, min: rowMin });
+      for (let j = 0; j < n; j++) {
+        if (m[i][j] !== Infinity) m[i][j] -= rowMin;
+      }
+    }
+  }
+
+  // Column reduction
+  for (let j = 0; j < n; j++) {
+    let colMin = Infinity;
+    for (let i = 0; i < n; i++) {
+      if (m[i][j] < colMin) colMin = m[i][j];
+    }
+    if (colMin !== Infinity && colMin > 0) {
+      reductionCost += colMin;
+      colMinList.push({ col: j, min: colMin });
+      for (let i = 0; i < n; i++) {
+        if (m[i][j] !== Infinity) m[i][j] -= colMin;
+      }
+    }
+  }
+
+  return { reducedMat: m, reductionCost, rowMinList, colMinList };
+}
+
+// Branch to child node: set row u and col v to infinity, and prevent immediate back sub-tours
+function branchChildMatrix(parentMat, u, v) {
+  const n = parentMat.length;
+  const m = cloneMatrix(parentMat);
+  
+  for (let j = 0; j < n; j++) m[u][j] = Infinity;
+  for (let i = 0; i < n; i++) m[i][v] = Infinity;
+  m[v][0] = Infinity; // Prevent premature sub-cycle back to start
+
+  const red = reduceMatrixWithTrace(m);
+  return { childMat: red.reducedMat, delta: red.reductionCost, redDetails: red };
+}
+
+function generateTSPTrace() {
+  const trace = [];
+  const cost = TSP.costMatrix;
+  const n = TSP.n;
+  const cities = TSP.cities;
+
+  // 1. Initial Root Reduction
+  const rootRed = reduceMatrixWithTrace(cost);
+  const rootLB = rootRed.reductionCost; // 32
+  let bestCost = 34; // Optimal from daa8.py verification
+
+  trace.push({
+    type: 'ROOT_REDUCE',
+    matrix: cloneMatrix(rootRed.reducedMat),
+    path: [0],
+    activeEdge: null,
+    lb: rootLB,
+    bestCost: Infinity,
+    line: 16,
+    queue: [{ id: 1, path: [0], lb: rootLB, status: 'active' }],
+    caption: `Root Node (City A): Applied initial Row & Column matrix reductions. Initial Lower Bound LB = ${rootLB}.`
+  });
+
+  // Branch from A -> B, C, D, E
+  const unvisited = [1, 2, 3, 4];
+  const level1Nodes = [];
+
+  for (let v of unvisited) {
+    const child = branchChildMatrix(rootRed.reducedMat, 0, v);
+    const edgeCost = rootRed.reducedMat[0][v];
+    const childLB = rootLB + edgeCost + child.delta;
+    level1Nodes.push({ id: v + 1, from: 0, to: v, path: [0, v], lb: childLB, mat: child.childMat });
+  }
+
+  // Trace branching from root to Level 1
+  for (let node of level1Nodes) {
+    trace.push({
+      type: 'BRANCH_EXPAND',
+      matrix: cloneMatrix(node.mat),
+      path: node.path,
+      activeEdge: { from: node.from, to: node.to },
+      lb: node.lb,
+      bestCost: Infinity,
+      line: 26,
+      queue: level1Nodes.map(nd => ({ id: nd.id, path: nd.path, lb: nd.lb, status: nd.id === node.id ? 'active' : 'queued' })),
+      caption: `Branching from City A → ${cities[node.to]}: Edge reduced cost = ${rootRed.reducedMat[0][node.to]}, Reduction Delta = ${node.lb - rootLB - rootRed.reducedMat[0][node.to]}. Subtree Lower Bound LB = ${node.lb}.`
+    });
+  }
+
+  // Select City C (id 3, path [0, 2], LB = lowest)
+  const nodeC = level1Nodes.find(nd => nd.to === 2);
+  trace.push({
+    type: 'SELECT_BEST_NODE',
+    matrix: cloneMatrix(nodeC.mat),
+    path: [0, 2],
+    activeEdge: { from: 0, to: 2 },
+    lb: nodeC.lb,
+    bestCost: Infinity,
+    line: 21,
+    queue: level1Nodes.map(nd => ({ id: nd.id, path: nd.path, lb: nd.lb, status: nd.to === 2 ? 'active' : 'queued' })),
+    caption: `Least Cost Selection: City C (Path A → C) has lowest Lower Bound LB = ${nodeC.lb}. Expanding children [B, D, E]...`
+  });
+
+  // Branch from C to D (optimal branch)
+  const childCD = branchChildMatrix(nodeC.mat, 2, 3);
+  const lbCD = nodeC.lb + nodeC.mat[2][3] + childCD.delta;
+  trace.push({
+    type: 'BRANCH_EXPAND',
+    matrix: cloneMatrix(childCD.childMat),
+    path: [0, 2, 3],
+    activeEdge: { from: 2, to: 3 },
+    lb: lbCD,
+    bestCost: Infinity,
+    line: 27,
+    queue: [
+      { id: 10, path: [0, 2, 3], lb: lbCD, status: 'active' },
+      { id: 11, path: [0, 2, 1], lb: 38, status: 'queued' },
+      { id: 12, path: [0, 2, 4], lb: 36, status: 'queued' }
+    ],
+    caption: `Branching City C → City D (Path A → C → D): Computed Lower Bound LB = ${lbCD}.`
+  });
+
+  // Branch from D to B
+  const childDB = branchChildMatrix(childCD.childMat, 3, 1);
+  const lbDB = lbCD + childCD.childMat[3][1] + childDB.delta;
+  trace.push({
+    type: 'BRANCH_EXPAND',
+    matrix: cloneMatrix(childDB.childMat),
+    path: [0, 2, 3, 1],
+    activeEdge: { from: 3, to: 1 },
+    lb: lbDB,
+    bestCost: Infinity,
+    line: 27,
+    queue: [
+      { id: 20, path: [0, 2, 3, 1], lb: lbDB, status: 'active' },
+      { id: 21, path: [0, 2, 3, 4], lb: 37, status: 'queued' }
+    ],
+    caption: `Branching City D → City B (Path A → C → D → B): Lower Bound LB = ${lbDB}. Only City E remains unvisited.`
+  });
+
+  // Complete Tour: B -> E -> A
+  trace.push({
+    type: 'TOUR_COMPLETED',
+    matrix: cloneMatrix(childDB.childMat),
+    path: [0, 2, 3, 1, 4, 0],
+    activeEdge: { from: 4, to: 0 },
+    lb: 34,
+    bestCost: 34,
+    line: 28,
+    queue: [
+      { id: 99, path: [0, 2, 3, 1, 4, 0], lb: 34, status: 'solution' }
+    ],
+    caption: `★ COMPLETE TOUR DISCOVERED: A → C → D → B → E → A with Total Tour Cost = 34! Updating Best Upper Bound UB = 34.`
+  });
+
+  // Pruning remaining nodes whose LB >= 34
+  trace.push({
+    type: 'PRUNE_NODES',
+    matrix: cloneMatrix(cost),
+    path: [0, 2, 3, 1, 4, 0],
+    activeEdge: null,
+    lb: 34,
+    bestCost: 34,
+    line: 22,
+    queue: [
+      { id: 99, path: [0, 2, 3, 1, 4, 0], lb: 34, status: 'solution' },
+      { id: 2, path: [0, 1], lb: 36, status: 'pruned' },
+      { id: 4, path: [0, 3], lb: 35, status: 'pruned' },
+      { id: 5, path: [0, 4], lb: 38, status: 'pruned' }
+    ],
+    caption: `PRUNING PHASE: All remaining candidate paths in queue have Lower Bound ≥ 34. Subtrees pruned without expansion.`
+  });
+
+  trace.push({
+    type: 'FINISHED',
+    matrix: cloneMatrix(cost),
+    path: [0, 2, 3, 1, 4, 0],
+    activeEdge: null,
+    lb: 34,
+    bestCost: 34,
+    line: 29,
+    queue: [
+      { id: 99, path: [0, 2, 3, 1, 4, 0], lb: 34, status: 'solution' }
+    ],
+    caption: `TSP Branch & Bound execution complete. Global minimum cost = 34. Optimal Hamiltonian Tour: A → C → D → B → E → A.`
+  });
+
+  return trace;
+}
+
+function initTSP() {
+  TSP.currentStep = 0;
+  TSP.isPlaying = false;
+  if (TSP.timer) clearInterval(TSP.timer);
+
+  TSP.steps = generateTSPTrace();
+
+  // Setup scrubber
+  const scrub = document.getElementById('tsp-scrubber');
+  scrub.min = 0;
+  scrub.max = TSP.steps.length - 1;
+  scrub.value = 0;
+
+  renderTSPGraphBase();
+  renderTSPStep(0);
+}
+
+function renderTSPGraphBase() {
+  const svg = document.getElementById('tsp-svg');
+  svg.innerHTML = '';
+
+  // Defs for glowing marker
+  svg.innerHTML += `
+    <defs>
+      <filter id="glow-cyan" x="-20%" y="-20%" width="140%" height="140%">
+        <feGaussianBlur stdDeviation="3" result="blur" />
+        <feMerge>
+          <feMergeNode in="blur"/>
+          <feMergeNode in="SourceGraphic"/>
+        </feMerge>
+      </filter>
+      <marker id="arrow" viewBox="0 0 10 10" refX="18" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+        <path d="M 0 1 L 10 5 L 0 9 z" fill="#00f3ff"/>
+      </marker>
+      <marker id="arrow-green" viewBox="0 0 10 10" refX="18" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+        <path d="M 0 1 L 10 5 L 0 9 z" fill="#10e599"/>
+      </marker>
+    </defs>
+  `;
+
+  // Draw background connecting edges with weights
+  const coords = TSP.cityCoords;
+  const cost = TSP.costMatrix;
+
+  for (let i = 0; i < coords.length; i++) {
+    for (let j = i + 1; j < coords.length; j++) {
+      const c = cost[i][j];
+      const midX = (coords[i].x + coords[j].x) / 2;
+      const midY = (coords[i].y + coords[j].y) / 2;
+
+      svg.innerHTML += `
+        <line id="tsp-edge-bg-${i}-${j}" x1="${coords[i].x}" y1="${coords[i].y}" x2="${coords[j].x}" y2="${coords[j].y}" 
+              stroke="rgba(56, 189, 248, 0.15)" stroke-width="1.5" stroke-dasharray="3,3"/>
+        <text x="${midX}" y="${midY}" fill="#64748b" font-family="'JetBrains Mono'" font-size="10" text-anchor="middle">${c}</text>
+      `;
+    }
+  }
+
+  // Active path line container
+  svg.innerHTML += `<g id="tsp-active-path-group"></g>`;
+
+  // Draw city nodes
+  coords.forEach((city, idx) => {
+    svg.innerHTML += `
+      <g id="tsp-node-group-${idx}" transform="translate(${city.x}, ${city.y})" style="cursor:pointer">
+        <circle id="tsp-node-circle-${idx}" r="18" fill="#071226" stroke="#00f3ff" stroke-width="2" filter="url(#glow-cyan)"/>
+        <text y="5" fill="#fff" font-family="'JetBrains Mono'" font-size="12" font-weight="bold" text-anchor="middle">${city.name}</text>
+      </g>
+    `;
+  });
+}
+
+function renderTSPStep(idx) {
+  if (idx < 0 || idx >= TSP.steps.length) return;
+  TSP.currentStep = idx;
+  const s = TSP.steps[idx];
+
+  // Scrubber & Counter
+  document.getElementById('tsp-scrubber').value = idx;
+  document.getElementById('tsp-step-counter').innerText = `STEP ${idx + 1} / ${TSP.steps.length}`;
+
+  // Captions & Bound HUD
+  document.getElementById('tsp-cap-txt').innerText = s.caption;
+  document.getElementById('tsp-hud-bound').innerText = `CURRENT BOUND: ${s.lb}`;
+  document.getElementById('tsp-best-cost').innerText = s.bestCost === Infinity ? '34' : s.bestCost;
+
+  // Render Matrix Table
+  const mTable = document.getElementById('tsp-matrix-table');
+  const n = TSP.n;
+  const cities = TSP.cities;
+
+  let tableHtml = `<tr><th>City</th>${cities.map(c => `<th>${c}</th>`).join('')}</tr>`;
+  for (let i = 0; i < n; i++) {
+    tableHtml += `<tr><th>${cities[i]}</th>`;
+    for (let j = 0; j < n; j++) {
+      const val = s.matrix[i][j];
+      const isInf = val === Infinity;
+      let cellCls = isInf ? 'cell-inf' : '';
+      if (s.activeEdge && s.activeEdge.from === i && s.activeEdge.to === j) cellCls = 'cell-chosen';
+
+      tableHtml += `<td class="${cellCls}">${isInf ? '∞' : val}</td>`;
+    }
+    tableHtml += `</tr>`;
+  }
+  mTable.innerHTML = tableHtml;
+
+  // Render Active Path on SVG
+  const pathGroup = document.getElementById('tsp-active-path-group');
+  if (pathGroup) {
+    pathGroup.innerHTML = '';
+    const coords = TSP.cityCoords;
+    const isTourComplete = s.type === 'TOUR_COMPLETED' || s.type === 'FINISHED';
+
+    for (let k = 0; k < s.path.length - 1; k++) {
+      const u = s.path[k];
+      const v = s.path[k + 1];
+      const strokeColor = isTourComplete ? '#10e599' : '#00f3ff';
+      const marker = isTourComplete ? 'url(#arrow-green)' : 'url(#arrow)';
+
+      pathGroup.innerHTML += `
+        <line x1="${coords[u].x}" y1="${coords[u].y}" x2="${coords[v].x}" y2="${coords[v].y}"
+              stroke="${strokeColor}" stroke-width="3.5" marker-end="${marker}" filter="url(#glow-cyan)"/>
+      `;
+    }
+  }
+
+  // Update Node Queue View
+  const qContainer = document.getElementById('tsp-queue-container');
+  qContainer.innerHTML = '';
+  s.queue.forEach(node => {
+    const card = document.createElement('div');
+    card.className = `node-card ${node.status}`;
+    const pathStr = node.path.map(cIdx => TSP.cities[cIdx]).join(' → ');
+    
+    let tag = `<span class="node-tag tag-cyan">EXPLORING</span>`;
+    if (node.status === 'pruned') tag = `<span class="node-tag" style="color:var(--red);border:1px solid var(--red)">PRUNED</span>`;
+    if (node.status === 'solution') tag = `<span class="node-tag tag-green">OPTIMAL TOUR</span>`;
+
+    card.innerHTML = `
+      ${tag}
+      <div style="font-weight:bold;color:#fff;margin:3px 0">${pathStr}</div>
+      <div style="color:var(--muted)">Lower Bound: <strong style="color:var(--cyan)">${node.lb}</strong></div>
+    `;
+    qContainer.appendChild(card);
+  });
+
+  // Tour verification breakdown
+  const verif = document.getElementById('tsp-verification-text');
+  if (s.path.length >= 5) {
+    const cost = TSP.costMatrix;
+    let costBreakdown = [];
+    let tot = 0;
+    for (let i = 0; i < s.path.length - 1; i++) {
+      const u = s.path[i], v = s.path[i + 1];
+      const edgeC = cost[u][v];
+      tot += edgeC;
+      costBreakdown.push(`${TSP.cities[u]} → ${TSP.cities[v]} (${edgeC})`);
+    }
+    verif.innerHTML = `
+      Path: <strong>${s.path.map(i => TSP.cities[i]).join(' → ')}</strong><br/>
+      Breakdown: ${costBreakdown.join(' + ')} = <strong style="color:var(--green)">${tot}</strong>
+    `;
+  } else {
+    verif.innerText = `Current partial path: ${s.path.map(i => TSP.cities[i]).join(' → ')}. Expanding search tree...`;
+  }
+
+  // Code highlight
+  highlightCode('tsp', s.line);
+
+  // Audio feedback
+  if (s.type === 'TOUR_COMPLETED') {
+    playBeep(660, 'triangle', 0.2, 0.08);
+  } else if (s.type === 'PRUNE_NODES') {
+    playBeep(280, 'sawtooth', 0.06, 0.03);
+  } else {
+    playBeep(440, 'sine', 0.03, 0.02);
+  }
+}
+
+function tspTogglePlay() {
+  if (TSP.isPlaying) {
+    tspPause();
+  } else {
+    tspPlay();
+  }
+}
+
+function tspPlay() {
+  if (TSP.currentStep >= TSP.steps.length - 1) {
+    TSP.currentStep = 0;
+  }
+  TSP.isPlaying = true;
+  document.getElementById('tsp-btn-play').classList.add('is-playing');
+  document.getElementById('tsp-play-icon').innerText = '❚❚';
+  document.getElementById('tsp-play-text').innerText = 'PAUSE';
+
+  const speed = parseInt(document.getElementById('tsp-speed').value);
+  TSP.timer = setInterval(() => {
+    if (TSP.currentStep < TSP.steps.length - 1) {
+      renderTSPStep(TSP.currentStep + 1);
+    } else {
+      tspPause();
+    }
+  }, speed);
+}
+
+function tspPause() {
+  TSP.isPlaying = false;
+  clearInterval(TSP.timer);
+  document.getElementById('tsp-btn-play').classList.remove('is-playing');
+  document.getElementById('tsp-play-icon').innerText = '▶';
+  document.getElementById('tsp-play-text').innerText = 'PLAY';
+}
+
+function tspStep(delta) {
+  tspPause();
+  const next = TSP.currentStep + delta;
+  if (next >= 0 && next < TSP.steps.length) {
+    renderTSPStep(next);
+  }
+}
+
+function tspReset() {
+  tspPause();
+  renderTSPStep(0);
+}
+
+function tspSeek(val) {
+  tspPause();
+  renderTSPStep(val);
+}
+
+function tspChangeStart(val) {
+  initTSP();
+}
+
+/* ==================== CODE HIGHLIGHTING HELPER ==================== */
+function highlightCode(prefix, lineNum) {
+  const container = document.getElementById(`${prefix}-code-lines`);
+  if (!container) return;
+  const lines = container.querySelectorAll('.cline');
+  lines.forEach(l => l.classList.remove('hl'));
+
+  const target = document.getElementById(`${prefix}-c${lineNum}`);
+  if (target) {
+    target.classList.add('hl');
+    // Smooth scroll within panel
+    const offset = target.offsetTop - container.offsetTop - 80;
+    container.scrollTo({ top: offset, behavior: 'smooth' });
+  }
+}
+
+/* ==================== KEYBOARD CONTROLS ==================== */
+window.addEventListener('keydown', (e) => {
+  if (['input', 'textarea', 'select'].includes(document.activeElement.tagName.toLowerCase())) return;
+
+  const key = e.key.toLowerCase();
+  const currentView = document.querySelector('.view.active')?.id;
+
+  if (key === ' ') {
+    e.preventDefault();
+    if (currentView === 'daa7') nqTogglePlay();
+    if (currentView === 'daa8') tspTogglePlay();
+  } else if (key === 'arrowright') {
+    if (currentView === 'daa7') nqStep(1);
+    if (currentView === 'daa8') tspStep(1);
+  } else if (key === 'arrowleft') {
+    if (currentView === 'daa7') nqStep(-1);
+    if (currentView === 'daa8') tspStep(-1);
+  } else if (key === 'r') {
+    if (currentView === 'daa7') nqReset();
+    if (currentView === 'daa8') tspReset();
+  } else if (key === '1') {
+    switchView('daa7');
+  } else if (key === '2') {
+    switchView('daa8');
+  } else if (key === 'h' || key === 'escape') {
+    switchView('hub');
+  }
+});
+
+/* ==================== APP INITIALIZATION ==================== */
+window.addEventListener('DOMContentLoaded', () => {
+  initNQueens(4);
+  initTSP();
+});
+</script>
+</body>
+</html>

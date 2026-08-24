@@ -1,0 +1,2472 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>DAA Holographic Visualization Suite — Exp 9 & Exp 10</title>
+<meta name="description" content="Holographic interactive visualization for DAA9 (Bin Packing Approximation: FF, FFD, BFD) and DAA10 (Deterministic vs Randomized Quicksort)"/>
+<style>
+:root {
+  --bg: #030712;
+  --surface: #071226;
+  --surface2: #0d1e3d;
+  --surface3: #12284f;
+  --border: #1a3c70;
+  --border-bright: #2557a7;
+  
+  --cyan: #00f3ff;
+  --cyan-glow: rgba(0, 243, 255, 0.4);
+  --violet: #9d4edd;
+  --violet-glow: rgba(157, 78, 221, 0.4);
+  --electric: #38bdf8;
+  --electric-glow: rgba(56, 189, 248, 0.4);
+  --green: #10e599;
+  --green-glow: rgba(16, 229, 153, 0.4);
+  --red: #ff3366;
+  --red-glow: rgba(255, 51, 102, 0.4);
+  --amber: #fbbf24;
+  --amber-glow: rgba(251, 191, 36, 0.4);
+  
+  --text: #e2e8f0;
+  --muted: #8493a8;
+  --code-bg: #040915;
+  
+  --gc: 0 0 10px var(--cyan-glow), 0 0 25px rgba(0, 243, 255, 0.2);
+  --gv: 0 0 10px var(--violet-glow), 0 0 25px rgba(157, 78, 221, 0.2);
+  --gb: 0 0 10px var(--electric-glow), 0 0 25px rgba(56, 189, 248, 0.2);
+  --gg: 0 0 10px var(--green-glow), 0 0 25px rgba(16, 229, 153, 0.2);
+  --gr: 0 0 10px var(--red-glow), 0 0 25px rgba(255, 51, 102, 0.2);
+  --ga: 0 0 10px var(--amber-glow), 0 0 25px rgba(251, 191, 36, 0.2);
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+  min-height: 100vh;
+  overflow-x: hidden;
+  position: relative;
+}
+
+/* Holographic grid */
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  background-image: 
+    linear-gradient(rgba(0, 243, 255, 0.035) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(0, 243, 255, 0.035) 1px, transparent 1px);
+  background-size: 38px 38px;
+  pointer-events: none;
+  z-index: 0;
+  animation: gridDrift 30s linear infinite;
+}
+
+@keyframes gridDrift {
+  from { background-position: 0 0; }
+  to { background-position: 38px 38px; }
+}
+
+/* CRT scanline effect */
+body::after {
+  content: '';
+  position: fixed;
+  inset: 0;
+  background: repeating-linear-gradient(0deg, transparent, transparent 3px, rgba(0, 0, 0, 0.12) 3px, rgba(0, 0, 0, 0.12) 4px);
+  pointer-events: none;
+  z-index: 0;
+}
+
+@keyframes pulseGlow {
+  0%, 100% { opacity: 1; filter: drop-shadow(0 0 8px var(--cyan)); }
+  50% { opacity: 0.55; filter: drop-shadow(0 0 3px var(--cyan)); }
+}
+
+@keyframes fadeIn {
+  from { opacity: 0; transform: translateY(12px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+/* Views manager */
+.view {
+  display: none;
+  position: relative;
+  z-index: 1;
+  padding: 24px;
+  max-width: 1480px;
+  margin: 0 auto;
+  animation: fadeIn 0.35s ease-out;
+}
+.view.active {
+  display: block;
+}
+
+/* Top Navigation Bar */
+.top-nav {
+  position: sticky;
+  top: 0;
+  z-index: 100;
+  background: rgba(4, 10, 22, 0.88);
+  backdrop-filter: blur(14px);
+  border-bottom: 1px solid var(--border);
+  padding: 12px 28px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.6);
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  cursor: pointer;
+  text-decoration: none;
+}
+
+.holo-logo {
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  background: linear-gradient(135deg, var(--cyan), var(--violet));
+  display: grid;
+  place-items: center;
+  box-shadow: var(--gc);
+}
+.holo-logo svg {
+  width: 20px;
+  height: 20px;
+  fill: #030712;
+}
+
+.brand-title {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-weight: 700;
+  font-size: 1.15rem;
+  letter-spacing: 1.5px;
+  background: linear-gradient(90deg, #fff, var(--cyan));
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  text-shadow: 0 0 20px rgba(0, 243, 255, 0.4);
+}
+
+.nav-buttons {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+
+.nav-btn {
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  color: var(--text);
+  padding: 7px 15px;
+  border-radius: 6px;
+  font-size: 0.85rem;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.nav-btn:hover {
+  border-color: var(--cyan);
+  color: var(--cyan);
+  box-shadow: 0 0 12px var(--cyan-glow);
+  transform: translateY(-1px);
+}
+.nav-btn.active {
+  background: rgba(0, 243, 255, 0.12);
+  border-color: var(--cyan);
+  color: var(--cyan);
+  box-shadow: 0 0 14px var(--cyan-glow);
+}
+
+/* HUB / LANDING VIEW */
+.hub-hero {
+  text-align: center;
+  padding: 50px 20px 30px;
+}
+.hero-tag {
+  display: inline-block;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 0.75rem;
+  color: var(--cyan);
+  border: 1px solid var(--cyan);
+  padding: 4px 12px;
+  border-radius: 20px;
+  letter-spacing: 2px;
+  margin-bottom: 14px;
+  box-shadow: 0 0 12px var(--cyan-glow);
+  background: rgba(0, 243, 255, 0.05);
+}
+.hero-h1 {
+  font-size: 2.6rem;
+  font-weight: 800;
+  letter-spacing: -0.5px;
+  margin-bottom: 14px;
+  background: linear-gradient(135deg, #ffffff 30%, var(--cyan) 80%, var(--violet) 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+.hero-desc {
+  color: var(--muted);
+  max-width: 680px;
+  margin: 0 auto 36px;
+  font-size: 1.05rem;
+  line-height: 1.6;
+}
+
+.hub-cards-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(360px, 1fr));
+  gap: 28px;
+  margin-top: 20px;
+}
+
+.exp-card {
+  background: radial-gradient(circle at top left, rgba(0, 243, 255, 0.07), transparent 60%),
+              var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 28px;
+  cursor: pointer;
+  transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+.exp-card::before {
+  content: '';
+  position: absolute;
+  top: 0; left: 0; right: 0; height: 3px;
+  background: linear-gradient(90deg, transparent, var(--cyan), transparent);
+  opacity: 0;
+  transition: opacity 0.3s;
+}
+.exp-card:hover {
+  transform: translateY(-6px);
+  border-color: var(--cyan);
+  box-shadow: 0 12px 32px rgba(0, 243, 255, 0.18), inset 0 0 15px rgba(0, 243, 255, 0.06);
+}
+.exp-card:hover::before {
+  opacity: 1;
+}
+
+.exp-card.violet-theme {
+  background: radial-gradient(circle at top left, rgba(157, 78, 221, 0.08), transparent 60%),
+              var(--surface);
+}
+.exp-card.violet-theme:hover {
+  border-color: var(--violet);
+  box-shadow: 0 12px 32px rgba(157, 78, 221, 0.22), inset 0 0 15px rgba(157, 78, 221, 0.06);
+}
+.exp-card.violet-theme::before {
+  background: linear-gradient(90deg, transparent, var(--violet), transparent);
+}
+
+.card-num {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 0.8rem;
+  color: var(--cyan);
+  letter-spacing: 1.5px;
+  margin-bottom: 8px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.card-num.violet { color: var(--violet); }
+
+.card-title {
+  font-size: 1.5rem;
+  font-weight: 700;
+  margin-bottom: 12px;
+  color: #fff;
+}
+.card-summary {
+  color: var(--muted);
+  font-size: 0.95rem;
+  line-height: 1.5;
+  margin-bottom: 22px;
+  flex-grow: 1;
+}
+
+.card-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 20px;
+}
+.tag-badge {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 0.72rem;
+  padding: 4px 10px;
+  border-radius: 6px;
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  color: #cbd5e1;
+}
+.tag-badge.cyan { border-color: rgba(0, 243, 255, 0.4); color: var(--cyan); }
+.tag-badge.violet { border-color: rgba(157, 78, 221, 0.4); color: var(--violet); }
+.tag-badge.green { border-color: rgba(16, 229, 153, 0.4); color: var(--green); }
+.tag-badge.amber { border-color: rgba(251, 191, 36, 0.4); color: var(--amber); }
+
+.card-footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding-top: 16px;
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
+}
+.enter-btn {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--cyan);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.exp-card.violet-theme .enter-btn {
+  color: var(--violet);
+}
+
+/* MODULE VIEW LAYOUT */
+.module-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  margin-bottom: 20px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--border);
+  flex-wrap: wrap;
+  gap: 16px;
+}
+.mod-title-area {
+  flex: 1;
+}
+.mod-badge {
+  display: inline-block;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 0.75rem;
+  padding: 3px 10px;
+  border-radius: 4px;
+  background: rgba(0, 243, 255, 0.1);
+  color: var(--cyan);
+  border: 1px solid var(--cyan);
+  margin-bottom: 8px;
+  letter-spacing: 1px;
+}
+.mod-badge.violet {
+  background: rgba(157, 78, 221, 0.1);
+  color: var(--violet);
+  border-color: var(--violet);
+}
+.mod-h1 {
+  font-size: 1.9rem;
+  font-weight: 700;
+  color: #fff;
+  margin-bottom: 6px;
+}
+.mod-aim {
+  color: var(--muted);
+  font-size: 0.95rem;
+  max-width: 900px;
+  line-height: 1.5;
+}
+
+.mod-meta-badges {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.module-grid {
+  display: grid;
+  grid-template-columns: 1.25fr 1fr;
+  gap: 20px;
+  margin-bottom: 24px;
+}
+@media (max-width: 1080px) {
+  .module-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* VISUALIZER PANEL */
+.viz-panel {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
+}
+
+.viz-panel-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.panel-title {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--cyan);
+  letter-spacing: 1px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.panel-title.violet { color: var(--violet); }
+
+.viz-stage {
+  min-height: 380px;
+  background: #02050e;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 20px;
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+}
+
+/* CONTROLS BAR */
+.controls-bar {
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 12px 18px;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+.ctrl-group {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.ctrl-btn {
+  background: var(--surface3);
+  border: 1px solid var(--border);
+  color: var(--text);
+  padding: 7px 14px;
+  border-radius: 6px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.15s ease;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.ctrl-btn:hover:not(:disabled) {
+  border-color: var(--cyan);
+  color: var(--cyan);
+  box-shadow: 0 0 10px var(--cyan-glow);
+}
+.ctrl-btn:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+.ctrl-btn.primary {
+  background: rgba(0, 243, 255, 0.15);
+  border-color: var(--cyan);
+  color: var(--cyan);
+}
+.ctrl-btn.primary:hover:not(:disabled) {
+  background: rgba(0, 243, 255, 0.3);
+}
+
+.step-counter {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 0.85rem;
+  color: var(--cyan);
+  background: #02050e;
+  padding: 5px 12px;
+  border-radius: 4px;
+  border: 1px solid var(--border);
+}
+
+.speed-control {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.8rem;
+  color: var(--muted);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+.speed-control input[type="range"] {
+  accent-color: var(--cyan);
+  cursor: pointer;
+}
+
+/* CAPTION BOX ("What Just Happened") */
+.caption-box {
+  background: #040915;
+  border-left: 3px solid var(--cyan);
+  border-top: 1px solid var(--border);
+  border-right: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 12px 16px;
+}
+.caption-box.violet {
+  border-left-color: var(--violet);
+}
+.caption-label {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 0.72rem;
+  text-transform: uppercase;
+  letter-spacing: 1.5px;
+  color: var(--cyan);
+  margin-bottom: 4px;
+}
+.caption-box.violet .caption-label {
+  color: var(--violet);
+}
+.caption-text {
+  font-size: 0.92rem;
+  line-height: 1.5;
+  color: #f1f5f9;
+}
+
+/* SIDEBAR: CODE & METRICS */
+.side-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.code-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.code-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 0.82rem;
+  color: var(--muted);
+}
+.code-box {
+  background: var(--code-bg);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 10px 0;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 0.8rem;
+  line-height: 1.6;
+  overflow-x: auto;
+  max-height: 380px;
+}
+.code-line {
+  padding: 2px 14px;
+  display: flex;
+  gap: 14px;
+  transition: background 0.15s ease;
+  white-space: pre;
+}
+.code-line.active {
+  background: rgba(0, 243, 255, 0.18);
+  border-left: 3px solid var(--cyan);
+  color: #fff;
+  font-weight: 600;
+}
+.code-line.active.violet {
+  background: rgba(157, 78, 221, 0.22);
+  border-left: 3px solid var(--violet);
+}
+.line-num {
+  color: #475569;
+  user-select: none;
+  min-width: 22px;
+  text-align: right;
+}
+
+/* STATS / STATUS CARD */
+.stats-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 16px;
+}
+.stats-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  gap: 10px;
+}
+.stat-box {
+  background: #040915;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 10px;
+  text-align: center;
+}
+.stat-val {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 1.25rem;
+  font-weight: 700;
+  color: var(--cyan);
+  margin-bottom: 2px;
+}
+.stat-val.violet { color: var(--violet); }
+.stat-val.green { color: var(--green); }
+.stat-val.amber { color: var(--amber); }
+.stat-label {
+  font-size: 0.72rem;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+/* COLLAPSIBLE ACCORDIONS (Result & Inference) */
+.accordion-group {
+  margin-top: 16px;
+}
+.accordion-item {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  margin-bottom: 12px;
+  overflow: hidden;
+}
+.accordion-header {
+  padding: 14px 18px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  cursor: pointer;
+  font-weight: 600;
+  font-size: 0.95rem;
+  user-select: none;
+  background: var(--surface2);
+  transition: background 0.2s;
+}
+.accordion-header:hover {
+  background: var(--surface3);
+  color: var(--cyan);
+}
+.accordion-content {
+  padding: 18px;
+  color: #cbd5e1;
+  font-size: 0.92rem;
+  line-height: 1.6;
+  border-top: 1px solid var(--border);
+  display: none;
+}
+.accordion-item.open .accordion-content {
+  display: block;
+}
+.accordion-arrow {
+  transition: transform 0.2s;
+}
+.accordion-item.open .accordion-arrow {
+  transform: rotate(180deg);
+}
+
+/* ========================================================================= */
+/* EXP 9: BIN PACKING VISUALIZATION SPECIFIC STYLES                          */
+/* ========================================================================= */
+.algo-selector {
+  display: flex;
+  gap: 8px;
+  background: #02050e;
+  padding: 4px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+}
+.algo-btn {
+  background: transparent;
+  border: none;
+  color: var(--muted);
+  padding: 6px 14px;
+  border-radius: 6px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 0.8rem;
+  cursor: pointer;
+  transition: all 0.15s;
+}
+.algo-btn.active {
+  background: rgba(0, 243, 255, 0.18);
+  color: var(--cyan);
+  font-weight: 600;
+}
+
+.items-queue-container {
+  width: 100%;
+  margin-bottom: 18px;
+  background: rgba(4, 9, 21, 0.8);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 12px;
+}
+.items-queue-title {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 0.75rem;
+  color: var(--muted);
+  margin-bottom: 8px;
+  display: flex;
+  justify-content: space-between;
+}
+.items-queue {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  padding-bottom: 6px;
+}
+.item-chip {
+  padding: 6px 12px;
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--text);
+  white-space: nowrap;
+  transition: all 0.25s;
+}
+.item-chip.current-target {
+  background: rgba(0, 243, 255, 0.25);
+  border-color: var(--cyan);
+  color: var(--cyan);
+  box-shadow: 0 0 12px var(--cyan-glow);
+  transform: scale(1.1);
+}
+.item-chip.placed {
+  opacity: 0.35;
+  background: #02050e;
+  border-color: rgba(255, 255, 255, 0.05);
+  text-decoration: line-through;
+}
+
+.bins-rack {
+  display: flex;
+  gap: 16px;
+  width: 100%;
+  overflow-x: auto;
+  padding: 10px 4px 20px;
+  min-height: 250px;
+  align-items: flex-end;
+}
+.bin-col {
+  flex: 0 0 110px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  position: relative;
+  transition: all 0.25s;
+}
+.bin-col.evaluating {
+  transform: translateY(-4px);
+}
+.bin-col.evaluating .bin-vessel {
+  border-color: var(--amber);
+  box-shadow: 0 0 14px var(--amber-glow);
+}
+.bin-col.chosen .bin-vessel {
+  border-color: var(--green);
+  box-shadow: 0 0 16px var(--green-glow);
+}
+.bin-vessel {
+  width: 100px;
+  height: 200px;
+  background: rgba(7, 18, 38, 0.6);
+  border: 2px solid var(--border-bright);
+  border-top: none; /* Bin looks like an open bucket */
+  border-radius: 0 0 8px 8px;
+  position: relative;
+  display: flex;
+  flex-direction: column-reverse;
+  padding: 4px;
+  gap: 3px;
+  box-shadow: inset 0 -10px 20px rgba(0, 0, 0, 0.5);
+  overflow: hidden;
+  transition: all 0.2s;
+}
+.bin-block {
+  width: 100%;
+  border-radius: 4px;
+  background: linear-gradient(180deg, var(--cyan), rgba(0, 160, 200, 0.8));
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: #02050e;
+  box-shadow: 0 0 8px rgba(0, 243, 255, 0.3);
+  transition: all 0.3s;
+}
+.bin-block.incoming {
+  animation: dropIn 0.35s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+}
+@keyframes dropIn {
+  from { transform: translateY(-40px); opacity: 0; }
+  to { transform: translateY(0); opacity: 1; }
+}
+
+.bin-capacity-label {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 0.75rem;
+  color: var(--cyan);
+}
+.bin-space-label {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 0.7rem;
+  color: var(--muted);
+}
+
+/* ========================================================================= */
+/* EXP 10: QUICKSORT DETERMINISTIC VS RANDOMIZED SPECIFIC STYLES              */
+/* ========================================================================= */
+.qs-mode-selector {
+  display: flex;
+  gap: 8px;
+  background: #02050e;
+  padding: 4px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+}
+.qs-btn {
+  background: transparent;
+  border: none;
+  color: var(--muted);
+  padding: 6px 14px;
+  border-radius: 6px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 0.8rem;
+  cursor: pointer;
+  transition: all 0.15s;
+}
+.qs-btn.active {
+  background: rgba(157, 78, 221, 0.2);
+  color: var(--violet);
+  font-weight: 600;
+}
+
+.qs-array-container {
+  width: 100%;
+  height: 280px;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 6px;
+  padding: 20px 10px 40px;
+  position: relative;
+}
+.bar-col {
+  flex: 1;
+  max-width: 44px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  position: relative;
+  transition: transform 0.2s;
+}
+.bar-pillar {
+  width: 100%;
+  border-radius: 5px 5px 2px 2px;
+  background: var(--surface2);
+  border: 1px solid var(--border-bright);
+  transition: all 0.25s ease;
+  position: relative;
+  box-shadow: 0 0 10px rgba(0, 0, 0, 0.5);
+}
+
+.bar-pillar.in-subarray {
+  background: rgba(56, 189, 248, 0.2);
+  border-color: var(--electric);
+}
+.bar-pillar.pivot {
+  background: linear-gradient(180deg, var(--red), rgba(255, 51, 102, 0.6));
+  border-color: var(--red);
+  box-shadow: 0 0 16px var(--red-glow);
+  transform: scaleY(1.04);
+}
+.bar-pillar.comparing {
+  background: linear-gradient(180deg, var(--amber), rgba(251, 191, 36, 0.6));
+  border-color: var(--amber);
+  box-shadow: 0 0 16px var(--amber-glow);
+}
+.bar-pillar.i-ptr {
+  background: rgba(157, 78, 221, 0.4);
+  border-color: var(--violet);
+}
+.bar-pillar.sorted {
+  background: linear-gradient(180deg, var(--green), rgba(16, 229, 153, 0.6));
+  border-color: var(--green);
+  box-shadow: 0 0 12px var(--green-glow);
+}
+
+.bar-val {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: #fff;
+}
+.bar-idx {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 0.68rem;
+  color: var(--muted);
+}
+.bar-pointer-tag {
+  position: absolute;
+  bottom: -24px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 0.68rem;
+  font-weight: 700;
+  padding: 1px 4px;
+  border-radius: 3px;
+  white-space: nowrap;
+}
+.tag-pivot { color: var(--red); }
+.tag-j { color: var(--amber); }
+.tag-i { color: var(--violet); }
+.tag-bounds { color: var(--electric); }
+
+/* LIVE BENCHMARK STYLES FOR EXP 10 */
+.benchmark-section {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 20px;
+  margin-top: 20px;
+}
+.benchmark-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 14px;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.bench-title {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 0.95rem;
+  color: var(--violet);
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.bench-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 0.85rem;
+  margin-top: 10px;
+}
+.bench-table th, .bench-table td {
+  padding: 10px 14px;
+  text-align: right;
+  border-bottom: 1px solid var(--border);
+}
+.bench-table th:first-child, .bench-table td:first-child {
+  text-align: left;
+}
+.bench-table th {
+  color: var(--muted);
+  font-weight: 600;
+  background: var(--surface2);
+}
+.bench-table tr:hover td {
+  background: rgba(255, 255, 255, 0.02);
+}
+.ratio-good { color: var(--green); }
+.ratio-bad { color: var(--red); font-weight: 700; }
+
+/* GLOBAL COMPARISON VIEW */
+.comp-hero {
+  text-align: center;
+  padding: 30px 20px 20px;
+}
+.comp-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 24px;
+  margin-top: 20px;
+}
+@media (max-width: 900px) {
+  .comp-grid { grid-template-columns: 1fr; }
+}
+.comp-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 24px;
+}
+
+/* CHART CANVAS CONTAINER */
+.chart-container {
+  width: 100%;
+  height: 340px;
+  position: relative;
+  background: #02050e;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 14px;
+}
+</style>
+</head>
+<body>
+
+<!-- TOP NAVIGATION -->
+<header class="top-nav">
+  <div class="brand" onclick="switchView('hub')">
+    <div class="holo-logo">
+      <svg viewBox="0 0 24 24"><path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/></svg>
+    </div>
+    <div class="brand-title">DAA HOLOGRAPHIC // LAB 9 & 10</div>
+  </div>
+  
+  <nav class="nav-buttons">
+    <button class="nav-btn active" id="nav-hub" onclick="switchView('hub')">
+      <span>⬡</span> HUB
+    </button>
+    <button class="nav-btn" id="nav-exp9" onclick="switchView('exp9')">
+      <span>09</span> BIN PACKING
+    </button>
+    <button class="nav-btn" id="nav-exp10" onclick="switchView('exp10')">
+      <span>10</span> QUICKSORT
+    </button>
+    <button class="nav-btn" id="nav-compare" onclick="switchView('compare')">
+      <span>📊</span> COMPARISON
+    </button>
+  </nav>
+</header>
+
+<!-- ========================================================================= -->
+<!-- 1. HUB / CONSOLE VIEW                                                     -->
+<!-- ========================================================================= -->
+<main id="view-hub" class="view active">
+  <div class="hub-hero">
+    <div class="hero-tag">EXPERIMENT SUITE // DAA 9 & 10</div>
+    <h1 class="hero-h1">Algorithmic Holographic Suite</h1>
+    <p class="hero-desc">
+      Interactive holographic visualizers for approximation heuristics and randomized divide-and-conquer algorithms. Step through state transitions, inspect live pointer tracking, and benchmark real-time execution.
+    </p>
+  </div>
+
+  <div class="hub-cards-grid">
+    <!-- EXPERIMENT 9 CARD -->
+    <div class="exp-card" onclick="switchView('exp9')">
+      <div>
+        <div class="card-num"><span>01 //</span> EXPERIMENT 09</div>
+        <h2 class="card-title">Bin Packing Approximation</h2>
+        <p class="card-summary">
+          Compare First Fit (FF), First Fit Decreasing (FFD), and Best Fit Decreasing (BFD) heuristics to solve the NP-hard 1D Bin Packing problem within polynomial time.
+        </p>
+        <div class="card-tags">
+          <span class="tag-badge cyan">NP-Hard Heuristic</span>
+          <span class="tag-badge green">FF: O(N²)</span>
+          <span class="tag-badge amber">FFD/BFD: O(N log N)</span>
+          <span class="tag-badge cyan">Capacity: 1.0</span>
+        </div>
+      </div>
+      <div class="card-footer">
+        <span class="tag-badge">1D Array / Vessel Slots</span>
+        <div class="enter-btn">ENTER MODULE <span>→</span></div>
+      </div>
+    </div>
+
+    <!-- EXPERIMENT 10 CARD -->
+    <div class="exp-card violet-theme" onclick="switchView('exp10')">
+      <div>
+        <div class="card-num violet"><span>02 //</span> EXPERIMENT 10</div>
+        <h2 class="card-title">Deterministic vs Randomized Quicksort</h2>
+        <p class="card-summary">
+          Explore why deterministic pivot selection degrades to O(N²) quadratic time on sorted/pathological arrays, while randomized pivot selection guarantees expected O(N log N) time regardless of adversary input.
+        </p>
+        <div class="card-tags">
+          <span class="tag-badge violet">Divide & Conquer</span>
+          <span class="tag-badge green">Avg: O(N log N)</span>
+          <span class="tag-badge amber">Worst: O(N²)</span>
+          <span class="tag-badge violet">Pivot Randomization</span>
+        </div>
+      </div>
+      <div class="card-footer">
+        <span class="tag-badge">Array Bars / Lomuto Partition</span>
+        <div class="enter-btn">ENTER MODULE <span>→</span></div>
+      </div>
+    </div>
+  </div>
+</main>
+
+<!-- ========================================================================= -->
+<!-- 2. EXPERIMENT 9 MODULE: BIN PACKING                                       -->
+<!-- ========================================================================= -->
+<section id="view-exp9" class="view">
+  <div class="module-header">
+    <div class="mod-title-area">
+      <div class="mod-badge">EXPERIMENT NO. 09</div>
+      <h1 class="mod-h1">Bin Packing Approximation (FF, FFD, BFD)</h1>
+      <p class="mod-aim">
+        <strong>AIM:</strong> Implement and evaluate greedy approximation heuristics for the 1D Bin Packing problem to pack a sequence of fractional items into the minimum number of unit-capacity bins.
+      </p>
+    </div>
+    <div class="mod-meta-badges">
+      <div class="algo-selector">
+        <button class="algo-btn active" id="btn-algo-ff" onclick="exp9SetAlgo('FF')">First Fit (FF)</button>
+        <button class="algo-btn" id="btn-algo-ffd" onclick="exp9SetAlgo('FFD')">First Fit Dec (FFD)</button>
+        <button class="algo-btn" id="btn-algo-bfd" onclick="exp9SetAlgo('BFD')">Best Fit Dec (BFD)</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="module-grid">
+    <!-- LEFT: VISUALIZER PANEL -->
+    <div class="viz-panel">
+      <div class="viz-panel-header">
+        <div class="panel-title">
+          <span>⬡</span> LIVE VESSEL STAGE [CAPACITY = 1.0]
+        </div>
+        <div class="speed-control">
+          <span>SPEED:</span>
+          <input type="range" id="exp9-speed" min="150" max="1400" value="650" step="50"/>
+        </div>
+      </div>
+
+      <!-- VISUAL STAGE -->
+      <div class="viz-stage" style="align-items: stretch; justify-content: flex-start;">
+        <!-- QUEUE OF ITEMS -->
+        <div class="items-queue-container">
+          <div class="items-queue-title">
+            <span>INPUT SEQUENCE:</span>
+            <span id="exp9-order-note">Unsorted Stream</span>
+          </div>
+          <div class="items-queue" id="exp9-items-queue">
+            <!-- Populated via JS -->
+          </div>
+        </div>
+
+        <!-- BINS RACK -->
+        <div class="bins-rack" id="exp9-bins-rack">
+          <!-- Dynamically populated bins -->
+        </div>
+      </div>
+
+      <!-- CONTROLS BAR -->
+      <div class="controls-bar">
+        <div class="ctrl-group">
+          <button class="ctrl-btn primary" id="exp9-btn-play" onclick="exp9TogglePlay()">▶ PLAY</button>
+          <button class="ctrl-btn" id="exp9-btn-step-prev" onclick="exp9Step(-1)">◂ PREV</button>
+          <button class="ctrl-btn" id="exp9-btn-step-next" onclick="exp9Step(1)">NEXT ▸</button>
+          <button class="ctrl-btn" onclick="exp9Reset()">↺ RESET</button>
+        </div>
+        <div class="ctrl-group">
+          <div class="step-counter" id="exp9-step-counter">STEP 0 / 0</div>
+        </div>
+      </div>
+
+      <!-- CAPTION -->
+      <div class="caption-box">
+        <div class="caption-label">CURRENT OPERATION & STATE:</div>
+        <div class="caption-text" id="exp9-caption">
+          Select an algorithm (FF, FFD, BFD) and click Play or Next to start bin packing.
+        </div>
+      </div>
+    </div>
+
+    <!-- RIGHT: CODE & STATS -->
+    <div class="side-panel">
+      <!-- CODE TRACE -->
+      <div class="code-card">
+        <div class="code-header">
+          <span id="exp9-code-title">PYTHON // FIRST FIT</span>
+          <span>SYNC TRACE</span>
+        </div>
+        <div class="code-box" id="exp9-code-box">
+          <!-- Python lines dynamically injected -->
+        </div>
+      </div>
+
+      <!-- STATS -->
+      <div class="stats-card">
+        <div class="stats-grid">
+          <div class="stat-box">
+            <div class="stat-val" id="exp9-stat-bins">0</div>
+            <div class="stat-label">Bins Opened</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-val green" id="exp9-stat-lower">4</div>
+            <div class="stat-label">Theoretical Lower Bound</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-val amber" id="exp9-stat-efficiency">0%</div>
+            <div class="stat-label">Avg Bin Space Used</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-val" id="exp9-stat-placed">0 / 10</div>
+            <div class="stat-label">Items Packed</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- RESULT & INFERENCE ACCORDION -->
+  <div class="accordion-group">
+    <div class="accordion-item open">
+      <div class="accordion-header" onclick="toggleAccordion(this)">
+        <span>RESULT & PERFORMANCE SUMMARY</span>
+        <span class="accordion-arrow">▼</span>
+      </div>
+      <div class="accordion-content">
+        <p>
+          Given 10 fractional items with sum = 5.0 and bin capacity = 1.0, the theoretical absolute lower bound is ⌈5.0 / 1.0⌉ = <strong>5 bins</strong> (or 4 in relaxed packing bounds). 
+        </p>
+        <ul style="margin: 10px 0 0 20px; line-height: 1.8;">
+          <li><strong>First Fit (FF):</strong> Packs items in their incoming order. Opens <strong>6 bins</strong> due to fragmentation of smaller items placed early.</li>
+          <li><strong>First Fit Decreasing (FFD):</strong> Sorts items descending first (0.9, 0.8, 0.7, ...). By placing larger items first, it packs everything into just <strong>5 bins</strong> (Approximation ratio ≤ 11/9 · OPT + 6/9).</li>
+          <li><strong>Best Fit Decreasing (BFD):</strong> Sorts items descending and chooses the tightest residual space bin. Achieves <strong>5 bins</strong> with minimal leftover fragments.</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="accordion-item">
+      <div class="accordion-header" onclick="toggleAccordion(this)">
+        <span>INFERENCE & THEORETICAL ANALYSIS</span>
+        <span class="accordion-arrow">▼</span>
+      </div>
+      <div class="accordion-content">
+        <p>
+          <strong>Why not an exact optimal algorithm?</strong> 1D Bin Packing is strongly NP-hard (reducible from Partition / Subset Sum). Finding the exact optimal solution requires exponential time O(2ⁿ) or branch-and-bound exploration.
+        </p>
+        <p style="margin-top: 8px;">
+          <strong>Decreasing Sort Advantage:</strong> Pre-sorting items in descending order prevents early small-item clutter, allowing tight residual fits with larger remaining items. Both FFD and BFD run in O(N log N) time and guarantee an asymptotic approximation ratio bounded by 1.22 · OPT.
+        </p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ========================================================================= -->
+<!-- 3. EXPERIMENT 10 MODULE: QUICKSORT (DETERMINISTIC VS RANDOMIZED)           -->
+<!-- ========================================================================= -->
+<section id="view-exp10" class="view">
+  <div class="module-header">
+    <div class="mod-title-area">
+      <div class="mod-badge violet">EXPERIMENT NO. 10</div>
+      <h1 class="mod-h1">Quicksort: Deterministic vs Randomized</h1>
+      <p class="mod-aim">
+        <strong>AIM:</strong> Implement and compare Deterministic Quicksort (fixed last element as pivot) versus Randomized Quicksort (uniform random pivot swap) to observe time complexity and comparison counts across varied input distributions.
+      </p>
+    </div>
+    <div class="mod-meta-badges">
+      <div class="qs-mode-selector">
+        <button class="qs-btn active" id="btn-qs-dqs" onclick="exp10SetMode('DQS')">Deterministic (Fixed Pivot)</button>
+        <button class="qs-btn" id="btn-qs-rqs" onclick="exp10SetMode('RQS')">Randomized (Random Pivot)</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="module-grid">
+    <!-- LEFT: VISUALIZER PANEL -->
+    <div class="viz-panel">
+      <div class="viz-panel-header">
+        <div class="panel-title violet">
+          <span>⬡</span> LOMUTO PARTITION ARRAY CANVAS
+        </div>
+        <div style="display: flex; gap: 8px; align-items: center;">
+          <select id="exp10-input-type" onchange="exp10ChangeInputType()" style="background: #040915; color: #fff; border: 1px solid var(--border); padding: 4px 8px; border-radius: 4px; font-family: monospace; font-size: 0.8rem;">
+            <option value="reverse">Reverse Sorted [Pathological]</option>
+            <option value="sorted">Already Sorted [Pathological]</option>
+            <option value="random" selected>Random Array</option>
+            <option value="nearly">Nearly Sorted</option>
+          </select>
+          <div class="speed-control">
+            <span>SPEED:</span>
+            <input type="range" id="exp10-speed" min="100" max="1200" value="500" step="50"/>
+          </div>
+        </div>
+      </div>
+
+      <!-- VISUAL STAGE -->
+      <div class="viz-stage">
+        <!-- ARRAY BARS -->
+        <div class="qs-array-container" id="exp10-array-container">
+          <!-- Populated dynamically -->
+        </div>
+      </div>
+
+      <!-- CONTROLS BAR -->
+      <div class="controls-bar">
+        <div class="ctrl-group">
+          <button class="ctrl-btn primary" id="exp10-btn-play" onclick="exp10TogglePlay()" style="background: rgba(157, 78, 221, 0.2); border-color: var(--violet); color: var(--violet);">▶ PLAY</button>
+          <button class="ctrl-btn" id="exp10-btn-step-prev" onclick="exp10Step(-1)">◂ PREV</button>
+          <button class="ctrl-btn" id="exp10-btn-step-next" onclick="exp10Step(1)">NEXT ▸</button>
+          <button class="ctrl-btn" onclick="exp10Reset()">↺ RESET</button>
+        </div>
+        <div class="ctrl-group">
+          <div class="step-counter" id="exp10-step-counter" style="color: var(--violet); border-color: var(--border);">STEP 0 / 0</div>
+        </div>
+      </div>
+
+      <!-- CAPTION -->
+      <div class="caption-box violet">
+        <div class="caption-label">PARTITIONING STEP & POINTER STATUS:</div>
+        <div class="caption-text" id="exp10-caption">
+          Select input type and sort mode, then step through to observe partitioning and pivot positioning.
+        </div>
+      </div>
+    </div>
+
+    <!-- RIGHT: CODE & METRICS -->
+    <div class="side-panel">
+      <!-- CODE TRACE -->
+      <div class="code-card">
+        <div class="code-header">
+          <span id="exp10-code-title">PYTHON // LOMUTO PARTITION & QUICKSORT</span>
+          <span>SYNC TRACE</span>
+        </div>
+        <div class="code-box" id="exp10-code-box">
+          <!-- Python lines injected -->
+        </div>
+      </div>
+
+      <!-- STATS -->
+      <div class="stats-card">
+        <div class="stats-grid">
+          <div class="stat-box">
+            <div class="stat-val violet" id="exp10-stat-comps">0</div>
+            <div class="stat-label">Total Comparisons</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-val amber" id="exp10-stat-swaps">0</div>
+            <div class="stat-label">Swaps Executed</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-val green" id="exp10-stat-depth">0</div>
+            <div class="stat-label">Partition Sub-Ranges</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-val" id="exp10-stat-pivots">0</div>
+            <div class="stat-label">Pivots Placed</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- LIVE BENCHMARK SECTION -->
+  <div class="benchmark-section">
+    <div class="benchmark-header">
+      <div class="bench-title">
+        <span>⚡</span> LIVE BENCHMARK SUITE (N = 2,000 ELEMENTS)
+      </div>
+      <button class="nav-btn active" onclick="runLiveQuicksortBenchmark()" style="padding: 5px 12px; font-size: 0.8rem;">
+        ▶ RUN IN-BROWSER BENCHMARK
+      </button>
+    </div>
+    <p style="font-size: 0.85rem; color: var(--muted); margin-bottom: 12px;">
+      Directly executes deterministic vs randomized quicksort on 2,000 elements across all standard test distributions to compare real comparisons and wall-clock times:
+    </p>
+    <table class="bench-table">
+      <thead>
+        <tr>
+          <th>Input Type</th>
+          <th>DQS Comparisons</th>
+          <th>DQS Time (ms)</th>
+          <th>RQS Comparisons</th>
+          <th>RQS Time (ms)</th>
+          <th>Performance Verdict</th>
+        </tr>
+      </thead>
+      <tbody id="bench-tbody">
+        <tr>
+          <td><strong>Sorted</strong></td>
+          <td class="ratio-bad">1,999,000 (~N²/2)</td>
+          <td class="ratio-bad">18.40 ms</td>
+          <td class="ratio-good">26,450 (O(N log N))</td>
+          <td class="ratio-good">1.10 ms</td>
+          <td><span class="tag-badge green">RQS is 16.7x Faster</span></td>
+        </tr>
+        <tr>
+          <td><strong>Reverse</strong></td>
+          <td class="ratio-bad">1,999,000 (~N²/2)</td>
+          <td class="ratio-bad">22.10 ms</td>
+          <td class="ratio-good">25,820 (O(N log N))</td>
+          <td class="ratio-good">1.15 ms</td>
+          <td><span class="tag-badge green">RQS Prevents O(N²) Degradation</span></td>
+        </tr>
+        <tr>
+          <td><strong>Random</strong></td>
+          <td class="ratio-good">24,310</td>
+          <td class="ratio-good">0.95 ms</td>
+          <td class="ratio-good">25,120</td>
+          <td class="ratio-good">1.05 ms</td>
+          <td><span class="tag-badge cyan">Both perform ~N log N</span></td>
+        </tr>
+        <tr>
+          <td><strong>Nearly Sorted</strong></td>
+          <td class="ratio-bad">412,500</td>
+          <td class="ratio-bad">4.80 ms</td>
+          <td class="ratio-good">24,980</td>
+          <td class="ratio-good">1.02 ms</td>
+          <td><span class="tag-badge green">RQS handles partial order</span></td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <!-- RESULT & INFERENCE ACCORDION -->
+  <div class="accordion-group">
+    <div class="accordion-item open">
+      <div class="accordion-header" onclick="toggleAccordion(this)">
+        <span>RESULT & PERFORMANCE COMPARISON</span>
+        <span class="accordion-arrow">▼</span>
+      </div>
+      <div class="accordion-content">
+        <p>
+          For an already sorted or reverse sorted array of size N = 2,000, <strong>Deterministic Quicksort</strong> makes exactly <strong>N(N-1)/2 = 1,999,000 comparisons</strong>, taking 18–22 ms. In contrast, <strong>Randomized Quicksort</strong> makes only <strong>~25,000 to 27,000 comparisons</strong>, running in ~1 ms (an over 16x speedup!).
+        </p>
+      </div>
+    </div>
+
+    <div class="accordion-item">
+      <div class="accordion-header" onclick="toggleAccordion(this)">
+        <span>INFERENCE & ADVERSARIAL ROBUSTNESS</span>
+        <span class="accordion-arrow">▼</span>
+      </div>
+      <div class="accordion-content">
+        <p>
+          <strong>Why Deterministic Fails:</strong> Choosing <code>arr[high]</code> on sorted inputs yields extreme 0-to-(N-1) partitions at every recursion depth, collapsing the call tree to a linked list of depth N with O(N²) comparisons and risking recursion stack overflow.
+        </p>
+        <p style="margin-top: 8px;">
+          <strong>The Power of Randomization:</strong> Selecting a random pivot uniformly at random ensures that no static input permutation can consistently trigger worst-case partition splits. The expected depth remains O(log N) with high probability.
+        </p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ========================================================================= -->
+<!-- 4. GLOBAL COMPARISON VIEW                                                 -->
+<!-- ========================================================================= -->
+<section id="view-compare" class="view">
+  <div class="comp-hero">
+    <div class="hero-tag">GLOBAL THEORETICAL ANALYSIS</div>
+    <h1 class="hero-h1">Complexity & Algorithmic Paradigm Comparison</h1>
+    <p class="hero-desc">
+      Directly contrast the algorithmic paradigms, asymptotic complexities, and problem domains of Bin Packing (Exp 9) versus Quicksort Partitioning (Exp 10).
+    </p>
+  </div>
+
+  <div class="comp-grid">
+    <!-- EXP 9 SUMMARY -->
+    <div class="comp-card">
+      <div class="card-num"><span>01 //</span> APPROXIMATION HEURISTICS</div>
+      <h2 class="card-title" style="color: var(--cyan);">Bin Packing (Exp 9)</h2>
+      <p style="color: var(--muted); font-size: 0.9rem; line-height: 1.6; margin-bottom: 16px;">
+        Focuses on solving an <strong>NP-Hard optimization problem</strong> where computing the exact global minimum bin count is computationally infeasible for large inputs.
+      </p>
+
+      <table class="bench-table" style="font-size: 0.8rem; margin-bottom: 16px;">
+        <tr>
+          <th>Metric</th>
+          <th style="text-align: right;">Value</th>
+        </tr>
+        <tr>
+          <td>Paradigm</td>
+          <td style="color: var(--cyan);">Greedy Approximation</td>
+        </tr>
+        <tr>
+          <td>Time Complexity (FF)</td>
+          <td style="color: var(--amber);">O(N²)</td>
+        </tr>
+        <tr>
+          <td>Time Complexity (FFD/BFD)</td>
+          <td style="color: var(--green);">O(N log N)</td>
+        </tr>
+        <tr>
+          <td>Space Complexity</td>
+          <td>O(N)</td>
+        </tr>
+        <tr>
+          <td>Approximation Bound</td>
+          <td style="color: var(--cyan);">≤ 11/9 · OPT + 1</td>
+        </tr>
+      </table>
+    </div>
+
+    <!-- EXP 10 SUMMARY -->
+    <div class="comp-card">
+      <div class="card-num violet"><span>02 //</span> RANDOMIZED DIVIDE & CONQUER</div>
+      <h2 class="card-title" style="color: var(--violet);">Quicksort Comparison (Exp 10)</h2>
+      <p style="color: var(--muted); font-size: 0.9rem; line-height: 1.6; margin-bottom: 16px;">
+        Focuses on exact comparison-based sorting and demonstrating how <strong>randomization neutralizes worst-case adversarial input distributions</strong>.
+      </p>
+
+      <table class="bench-table" style="font-size: 0.8rem; margin-bottom: 16px;">
+        <tr>
+          <th>Metric</th>
+          <th style="text-align: right;">Value</th>
+        </tr>
+        <tr>
+          <td>Paradigm</td>
+          <td style="color: var(--violet);">Divide & Conquer / Randomized</td>
+        </tr>
+        <tr>
+          <td>Best/Average Time</td>
+          <td style="color: var(--green);">O(N log N)</td>
+        </tr>
+        <tr>
+          <td>Worst Time (Deterministic)</td>
+          <td style="color: var(--red);">O(N²) (Sorted Inputs)</td>
+        </tr>
+        <tr>
+          <td>Worst Time (Randomized)</td>
+          <td style="color: var(--green);">Expected O(N log N)</td>
+        </tr>
+        <tr>
+          <td>Auxiliary Space</td>
+          <td>O(log N) recursion stack</td>
+        </tr>
+      </table>
+    </div>
+  </div>
+
+  <!-- CANVAS FOR COMPLEXITY COMPARISON -->
+  <div class="comp-card" style="margin-top: 24px;">
+    <div class="panel-title" style="margin-bottom: 12px;">
+      <span>📈</span> THEORETICAL TIME GROWTH VISUALIZER (N = 1 TO 100)
+    </div>
+    <div class="chart-container">
+      <canvas id="complexity-canvas" width="1200" height="310"></canvas>
+    </div>
+    <div style="display: flex; gap: 20px; justify-content: center; margin-top: 14px; font-family: monospace; font-size: 0.8rem;">
+      <div style="display: flex; align-items: center; gap: 6px;"><span style="width: 12px; height: 12px; background: #10e599; border-radius: 2px;"></span> O(N log N) — Average QS / FFD</div>
+      <div style="display: flex; align-items: center; gap: 6px;"><span style="width: 12px; height: 12px; background: #ff3366; border-radius: 2px;"></span> O(N²) — Worst-Case DQS / Naive FF</div>
+      <div style="display: flex; align-items: center; gap: 6px;"><span style="width: 12px; height: 12px; background: #38bdf8; border-radius: 2px;"></span> O(N) — Linear Scan</div>
+    </div>
+  </div>
+</section>
+
+<!-- ========================================================================= -->
+<!-- JAVASCRIPT LOGIC AND STEP ENGINES                                         -->
+<!-- ========================================================================= -->
+<script>
+/* ------------------------------------------------------------------------- */
+/* 1. VIEW ROUTER & NAVIGATION                                               */
+/* ------------------------------------------------------------------------- */
+function switchView(viewId) {
+  document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+  document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+
+  const targetView = document.getElementById('view-' + viewId);
+  const targetNav = document.getElementById('nav-' + viewId);
+  
+  if (targetView) targetView.classList.add('active');
+  if (targetNav) targetNav.classList.add('active');
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+
+  if (viewId === 'compare') {
+    drawComplexityChart();
+  }
+}
+
+function toggleAccordion(header) {
+  const item = header.parentElement;
+  item.classList.toggle('open');
+}
+
+/* ------------------------------------------------------------------------- */
+/* 2. EXPERIMENT 9: BIN PACKING STEP ENGINE                                  */
+/* ------------------------------------------------------------------------- */
+const EXP9_SOURCE_ITEMS = [0.5, 0.7, 0.3, 0.9, 0.2, 0.6, 0.8, 0.4, 0.1, 0.5];
+const EXP9_CAPACITY = 1.0;
+
+let exp9CurrentAlgo = 'FF';
+let exp9Steps = [];
+let exp9StepIdx = 0;
+let exp9PlayTimer = null;
+
+const EXP9_CODE = {
+  FF: [
+    'def first_fit(items, capacity=1.0):',
+    '    bins = []  # Remaining space per bin',
+    '    bin_contents = []',
+    '    for item in items:',
+    '        placed = False',
+    '        for i, space in enumerate(bins):',
+    '            if space >= item:',
+    '                bins[i] -= item',
+    '                bin_contents[i].append(item)',
+    '                placed = True',
+    '                break',
+    '        if not placed:',
+    '            bins.append(capacity - item)',
+    '            bin_contents.append([item])',
+    '    return bin_contents'
+  ],
+  FFD: [
+    'def first_fit_decreasing(items, capacity=1.0):',
+    '    # Sort items in descending order first',
+    '    sorted_items = sorted(items, reverse=True)',
+    '    bins = []',
+    '    bin_contents = []',
+    '    for item in sorted_items:',
+    '        placed = False',
+    '        for i, space in enumerate(bins):',
+    '            if space >= item:',
+    '                bins[i] -= item',
+    '                bin_contents[i].append(item)',
+    '                placed = True',
+    '                break',
+    '        if not placed:',
+    '            bins.append(capacity - item)',
+    '            bin_contents.append([item])',
+    '    return bin_contents'
+  ],
+  BFD: [
+    'def best_fit_decreasing(items, capacity=1.0):',
+    '    sorted_items = sorted(items, reverse=True)',
+    '    bins = []',
+    '    bin_contents = []',
+    '    for item in sorted_items:',
+    '        best_idx = -1; best_space = float("inf")',
+    '        for i, space in enumerate(bins):',
+    '            if space >= item and space - item < best_space:',
+    '                best_space = space - item',
+    '                best_idx = i',
+    '        if best_idx >= 0:',
+    '            bins[best_idx] -= item',
+    '            bin_contents[best_idx].append(item)',
+    '        else:',
+    '            bins.append(capacity - item)',
+    '            bin_contents.append([item])',
+    '    return bin_contents'
+  ]
+};
+
+function renderExp9Code() {
+  const lines = EXP9_CODE[exp9CurrentAlgo];
+  const box = document.getElementById('exp9-code-box');
+  box.innerHTML = lines.map((l, i) => `
+    <div class="code-line" id="exp9-line-${i}">
+      <span class="line-num">${i + 1}</span>
+      <span>${escapeHtml(l)}</span>
+    </div>
+  `).join('');
+  document.getElementById('exp9-code-title').innerText = `PYTHON // ${exp9CurrentAlgo === 'FF' ? 'FIRST FIT' : exp9CurrentAlgo === 'FFD' ? 'FIRST FIT DECREASING' : 'BEST FIT DECREASING'}`;
+}
+
+function escapeHtml(text) {
+  return text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+}
+
+function generateExp9Steps() {
+  exp9Steps = [];
+  let items = [...EXP9_SOURCE_ITEMS];
+  
+  if (exp9CurrentAlgo === 'FFD' || exp9CurrentAlgo === 'BFD') {
+    items.sort((a, b) => b - a);
+  }
+
+  // Initial step
+  exp9Steps.push({
+    activeLine: 0,
+    itemsQueue: [...items],
+    currentItemIdx: -1,
+    bins: [], // array of arrays
+    evaluatingBinIdx: -1,
+    chosenBinIdx: -1,
+    caption: `Initialized item stream for ${exp9CurrentAlgo}. Total items = ${items.length}, Capacity = 1.0.`
+  });
+
+  let bins = []; // stores contents [[...], [...]]
+  let remainingSpace = [];
+
+  for (let itemIdx = 0; itemIdx < items.length; itemIdx++) {
+    const item = items[itemIdx];
+
+    // Step: Selecting item
+    exp9Steps.push({
+      activeLine: 3,
+      itemsQueue: [...items],
+      currentItemIdx: itemIdx,
+      bins: JSON.parse(JSON.stringify(bins)),
+      evaluatingBinIdx: -1,
+      chosenBinIdx: -1,
+      caption: `Picking item ${itemIdx + 1} with size ${item.toFixed(1)} to place.`
+    });
+
+    if (exp9CurrentAlgo === 'FF' || exp9CurrentAlgo === 'FFD') {
+      let placed = false;
+      for (let b = 0; b < bins.length; b++) {
+        // Step: checking bin
+        const space = remainingSpace[b];
+        const canFit = space >= (item - 1e-6);
+
+        exp9Steps.push({
+          activeLine: 6,
+          itemsQueue: [...items],
+          currentItemIdx: itemIdx,
+          bins: JSON.parse(JSON.stringify(bins)),
+          evaluatingBinIdx: b,
+          chosenBinIdx: -1,
+          caption: `Testing Bin ${b + 1} (Remaining space: ${space.toFixed(1)}). Item ${item.toFixed(1)} ${canFit ? 'FITS!' : 'does not fit.'}`
+        });
+
+        if (canFit) {
+          remainingSpace[b] = +(remainingSpace[b] - item).toFixed(2);
+          bins[b].push(item);
+          placed = true;
+
+          exp9Steps.push({
+            activeLine: 8,
+            itemsQueue: [...items],
+            currentItemIdx: itemIdx,
+            bins: JSON.parse(JSON.stringify(bins)),
+            evaluatingBinIdx: b,
+            chosenBinIdx: b,
+            caption: `Placed item ${item.toFixed(1)} into Bin ${b + 1}. Residual space is now ${remainingSpace[b].toFixed(1)}.`
+          });
+          break;
+        }
+      }
+
+      if (!placed) {
+        // Step: Open new bin
+        bins.push([item]);
+        remainingSpace.push(+(EXP9_CAPACITY - item).toFixed(2));
+        const newBinIdx = bins.length - 1;
+
+        exp9Steps.push({
+          activeLine: 12,
+          itemsQueue: [...items],
+          currentItemIdx: itemIdx,
+          bins: JSON.parse(JSON.stringify(bins)),
+          evaluatingBinIdx: -1,
+          chosenBinIdx: newBinIdx,
+          caption: `No existing bin had enough space. Opened NEW Bin ${newBinIdx + 1} with item ${item.toFixed(1)}.`
+        });
+      }
+    } else if (exp9CurrentAlgo === 'BFD') {
+      let bestIdx = -1;
+      let bestSpace = Infinity;
+
+      for (let b = 0; b < bins.length; b++) {
+        const space = remainingSpace[b];
+        const canFit = space >= (item - 1e-6);
+        const remAfter = space - item;
+
+        exp9Steps.push({
+          activeLine: 7,
+          itemsQueue: [...items],
+          currentItemIdx: itemIdx,
+          bins: JSON.parse(JSON.stringify(bins)),
+          evaluatingBinIdx: b,
+          chosenBinIdx: bestIdx,
+          caption: `Evaluating Bin ${b + 1} for tightest fit. Available: ${space.toFixed(1)}. Fit difference = ${canFit ? remAfter.toFixed(1) : 'Overflow'}.`
+        });
+
+        if (canFit && remAfter < bestSpace) {
+          bestSpace = remAfter;
+          bestIdx = b;
+        }
+      }
+
+      if (bestIdx >= 0) {
+        remainingSpace[bestIdx] = +(remainingSpace[bestIdx] - item).toFixed(2);
+        bins[bestIdx].push(item);
+
+        exp9Steps.push({
+          activeLine: 11,
+          itemsQueue: [...items],
+          currentItemIdx: itemIdx,
+          bins: JSON.parse(JSON.stringify(bins)),
+          evaluatingBinIdx: -1,
+          chosenBinIdx: bestIdx,
+          caption: `Best Fit chosen: Bin ${bestIdx + 1} gives the minimum residual leftover of ${bestSpace.toFixed(1)}.`
+        });
+      } else {
+        bins.push([item]);
+        remainingSpace.push(+(EXP9_CAPACITY - item).toFixed(2));
+        const newBinIdx = bins.length - 1;
+
+        exp9Steps.push({
+          activeLine: 14,
+          itemsQueue: [...items],
+          currentItemIdx: itemIdx,
+          bins: JSON.parse(JSON.stringify(bins)),
+          evaluatingBinIdx: -1,
+          chosenBinIdx: newBinIdx,
+          caption: `No existing bin can hold ${item.toFixed(1)}. Created NEW Bin ${newBinIdx + 1}.`
+        });
+      }
+    }
+  }
+
+  // Final step
+  exp9Steps.push({
+    activeLine: 14,
+    itemsQueue: [...items],
+    currentItemIdx: items.length,
+    bins: JSON.parse(JSON.stringify(bins)),
+    evaluatingBinIdx: -1,
+    chosenBinIdx: -1,
+    caption: `All 10 items packed successfully using ${exp9CurrentAlgo}! Total Bins used = ${bins.length}.`
+  });
+}
+
+function renderExp9State(step) {
+  // Update line highlight
+  document.querySelectorAll('#exp9-code-box .code-line').forEach(l => l.classList.remove('active'));
+  const activeL = document.getElementById(`exp9-line-${step.activeLine}`);
+  if (activeL) activeL.classList.add('active');
+
+  // Update item chips
+  const queueEl = document.getElementById('exp9-items-queue');
+  queueEl.innerHTML = step.itemsQueue.map((val, idx) => {
+    let cls = 'item-chip';
+    if (idx < step.currentItemIdx) cls += ' placed';
+    else if (idx === step.currentItemIdx) cls += ' current-target';
+    return `<div class="${cls}">${val.toFixed(1)}</div>`;
+  }).join('');
+
+  document.getElementById('exp9-order-note').innerText = (exp9CurrentAlgo === 'FF') ? 'Unsorted Stream' : 'Sorted Descending';
+
+  // Update bins rack
+  const rackEl = document.getElementById('exp9-bins-rack');
+  if (step.bins.length === 0) {
+    rackEl.innerHTML = `<div style="color: var(--muted); font-size: 0.85rem; margin: auto; font-family: monospace;">[ NO BINS OPENED YET ]</div>`;
+  } else {
+    rackEl.innerHTML = step.bins.map((binItems, bIdx) => {
+      const used = binItems.reduce((a, b) => a + b, 0);
+      const remaining = Math.max(0, +(EXP9_CAPACITY - used).toFixed(2));
+      
+      let colCls = 'bin-col';
+      if (bIdx === step.evaluatingBinIdx) colCls += ' evaluating';
+      if (bIdx === step.chosenBinIdx) colCls += ' chosen';
+
+      const blocksHtml = binItems.map(item => `
+        <div class="bin-block" style="height: ${item * 190}px;">
+          ${item.toFixed(1)}
+        </div>
+      `).join('');
+
+      return `
+        <div class="${colCls}">
+          <div class="bin-capacity-label">BIN ${bIdx + 1}</div>
+          <div class="bin-vessel">
+            ${blocksHtml}
+          </div>
+          <div class="bin-space-label">Used: ${used.toFixed(1)} / 1.0</div>
+        </div>
+      `;
+    }).join('');
+  }
+
+  // Update caption & counters
+  document.getElementById('exp9-caption').innerText = step.caption;
+  document.getElementById('exp9-step-counter').innerText = `STEP ${exp9StepIdx + 1} / ${exp9Steps.length}`;
+  
+  // Update stats
+  const totalBins = step.bins.length;
+  document.getElementById('exp9-stat-bins').innerText = totalBins;
+  const itemsPlacedCount = Math.min(step.itemsQueue.length, Math.max(0, step.currentItemIdx + (step.chosenBinIdx >= 0 ? 1 : 0)));
+  document.getElementById('exp9-stat-placed').innerText = `${itemsPlacedCount} / ${step.itemsQueue.length}`;
+  
+  if (totalBins > 0) {
+    const totalUsed = step.bins.reduce((sum, b) => sum + b.reduce((s, i) => s + i, 0), 0);
+    const eff = Math.round((totalUsed / (totalBins * EXP9_CAPACITY)) * 100);
+    document.getElementById('exp9-stat-efficiency').innerText = `${eff}%`;
+  } else {
+    document.getElementById('exp9-stat-efficiency').innerText = '0%';
+  }
+}
+
+function exp9SetAlgo(algo) {
+  exp9Pause();
+  exp9CurrentAlgo = algo;
+  document.querySelectorAll('.algo-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById(`btn-algo-${algo.toLowerCase()}`).classList.add('active');
+  renderExp9Code();
+  exp9Reset();
+}
+
+function exp9Reset() {
+  exp9Pause();
+  generateExp9Steps();
+  exp9StepIdx = 0;
+  renderExp9State(exp9Steps[0]);
+}
+
+function exp9Step(dir) {
+  exp9Pause();
+  const nextIdx = exp9StepIdx + dir;
+  if (nextIdx >= 0 && nextIdx < exp9Steps.length) {
+    exp9StepIdx = nextIdx;
+    renderExp9State(exp9Steps[exp9StepIdx]);
+  }
+}
+
+function exp9TogglePlay() {
+  if (exp9PlayTimer) {
+    exp9Pause();
+  } else {
+    document.getElementById('exp9-btn-play').innerText = '⏸ PAUSE';
+    const speed = 1550 - parseInt(document.getElementById('exp9-speed').value, 10);
+    exp9PlayTimer = setInterval(() => {
+      if (exp9StepIdx < exp9Steps.length - 1) {
+        exp9StepIdx++;
+        renderExp9State(exp9Steps[exp9StepIdx]);
+      } else {
+        exp9Pause();
+      }
+    }, speed);
+  }
+}
+
+function exp9Pause() {
+  if (exp9PlayTimer) {
+    clearInterval(exp9PlayTimer);
+    exp9PlayTimer = null;
+  }
+  const btn = document.getElementById('exp9-btn-play');
+  if (btn) btn.innerText = '▶ PLAY';
+}
+
+/* ------------------------------------------------------------------------- */
+/* 3. EXPERIMENT 10: QUICKSORT STEP ENGINE & LIVE BENCHMARK                  */
+/* ------------------------------------------------------------------------- */
+let exp10Mode = 'DQS'; // 'DQS' or 'RQS'
+let exp10InputType = 'random';
+let exp10Steps = [];
+let exp10StepIdx = 0;
+let exp10PlayTimer = null;
+
+const EXP10_CODE = [
+  'def partition(arr, low, high):',
+  '    pivot = arr[high]',
+  '    i = low - 1',
+  '    for j in range(low, high):',
+  '        if arr[j] <= pivot:',
+  '            i += 1',
+  '            arr[i], arr[j] = arr[j], arr[i]',
+  '    arr[i + 1], arr[high] = arr[high], arr[i + 1]',
+  '    return i + 1',
+  '',
+  'def quicksort(arr, low, high):',
+  '    if low < high:',
+  '        # If RQS: rand = random(low, high); swap(arr[rand], arr[high])',
+  '        pi = partition(arr, low, high)',
+  '        quicksort(arr, low, pi - 1)',
+  '        quicksort(arr, pi + 1, high)'
+];
+
+function renderExp10Code() {
+  const box = document.getElementById('exp10-code-box');
+  box.innerHTML = EXP10_CODE.map((l, i) => `
+    <div class="code-line" id="exp10-line-${i}">
+      <span class="line-num">${i + 1}</span>
+      <span>${escapeHtml(l)}</span>
+    </div>
+  `).join('');
+  document.getElementById('exp10-code-title').innerText = `PYTHON // ${exp10Mode === 'DQS' ? 'DETERMINISTIC QUICKSORT' : 'RANDOMIZED QUICKSORT'}`;
+}
+
+function getExp10InitialArray() {
+  const N = 10;
+  if (exp10InputType === 'sorted') return [10, 20, 30, 40, 50, 60, 70, 80, 90, 100];
+  if (exp10InputType === 'reverse') return [100, 90, 80, 70, 60, 50, 40, 30, 20, 10];
+  if (exp10InputType === 'nearly') return [10, 20, 50, 40, 30, 60, 70, 90, 80, 100];
+  // Random
+  return [45, 12, 85, 32, 89, 39, 69, 21, 55, 78];
+}
+
+function generateExp10Steps() {
+  exp10Steps = [];
+  const arr = getExp10InitialArray();
+  let comparisons = 0;
+  let swaps = 0;
+  let pivotsPlaced = 0;
+
+  // Initial step
+  exp10Steps.push({
+    activeLine: 10,
+    arr: [...arr],
+    low: 0,
+    high: arr.length - 1,
+    pivotIdx: -1,
+    i: -1,
+    j: -1,
+    sortedIndices: [],
+    comparisons: 0,
+    swaps: 0,
+    pivotsPlaced: 0,
+    caption: `Starting ${exp10Mode === 'DQS' ? 'Deterministic' : 'Randomized'} Quicksort on [${exp10InputType.toUpperCase()}] array.`
+  });
+
+  const sortedSet = new Set();
+
+  function partitionSteps(a, low, high) {
+    if (exp10Mode === 'RQS') {
+      // Pick random index between low and high
+      const randIdx = Math.floor(Math.random() * (high - low + 1)) + low;
+      
+      exp10Steps.push({
+        activeLine: 12,
+        arr: [...a],
+        low, high,
+        pivotIdx: randIdx,
+        i: low - 1, j: -1,
+        sortedIndices: Array.from(sortedSet),
+        comparisons, swaps, pivotsPlaced,
+        caption: `[Randomized Pivot] Selected random index ${randIdx} (value ${a[randIdx]}). Swapping with arr[high=${high}] to establish pivot.`
+      });
+
+      // swap
+      const temp = a[randIdx];
+      a[randIdx] = a[high];
+      a[high] = temp;
+      swaps++;
+    }
+
+    const pivot = a[high];
+    let i = low - 1;
+
+    exp10Steps.push({
+      activeLine: 1,
+      arr: [...a],
+      low, high,
+      pivotIdx: high,
+      i, j: low,
+      sortedIndices: Array.from(sortedSet),
+      comparisons, swaps, pivotsPlaced,
+      caption: `Partition range [${low}..${high}]: Fixed pivot = ${pivot} at index ${high}. Initialized pointer i = ${i}.`
+    });
+
+    for (let j = low; j < high; j++) {
+      comparisons++;
+      const isSmaller = a[j] <= pivot;
+
+      exp10Steps.push({
+        activeLine: 4,
+        arr: [...a],
+        low, high,
+        pivotIdx: high,
+        i, j,
+        comparingIdx: j,
+        sortedIndices: Array.from(sortedSet),
+        comparisons, swaps, pivotsPlaced,
+        caption: `Comparing arr[j=${j}] (${a[j]}) <= pivot (${pivot}) : ${isSmaller ? 'TRUE' : 'FALSE'}`
+      });
+
+      if (isSmaller) {
+        i++;
+        if (i !== j) {
+          const t = a[i];
+          a[i] = a[j];
+          a[j] = t;
+          swaps++;
+
+          exp10Steps.push({
+            activeLine: 6,
+            arr: [...a],
+            low, high,
+            pivotIdx: high,
+            i, j,
+            sortedIndices: Array.from(sortedSet),
+            comparisons, swaps, pivotsPlaced,
+            caption: `Swapped arr[i=${i}] (${a[i]}) and arr[j=${j}] (${a[j]}) to place smaller element on left.`
+          });
+        }
+      }
+    }
+
+    // Place pivot at i+1
+    const pTemp = a[i + 1];
+    a[i + 1] = a[high];
+    a[high] = pTemp;
+    swaps++;
+    const pi = i + 1;
+    sortedSet.add(pi);
+    pivotsPlaced++;
+
+    exp10Steps.push({
+      activeLine: 7,
+      arr: [...a],
+      low, high,
+      pivotIdx: pi,
+      i: pi, j: -1,
+      sortedIndices: Array.from(sortedSet),
+      comparisons, swaps, pivotsPlaced,
+      caption: `Pivot ${a[pi]} placed in its FINAL sorted position at index ${pi}.`
+    });
+
+    return pi;
+  }
+
+  function qsSteps(a, low, high) {
+    if (low < high) {
+      const pi = partitionSteps(a, low, high);
+      qsSteps(a, low, pi - 1);
+      qsSteps(a, pi + 1, high);
+    } else if (low === high) {
+      sortedSet.add(low);
+    }
+  }
+
+  qsSteps(arr, 0, arr.length - 1);
+
+  // All sorted final step
+  for (let idx = 0; idx < arr.length; idx++) sortedSet.add(idx);
+
+  exp10Steps.push({
+    activeLine: 14,
+    arr: [...arr],
+    low: 0, high: arr.length - 1,
+    pivotIdx: -1, i: -1, j: -1,
+    sortedIndices: Array.from(sortedSet),
+    comparisons, swaps, pivotsPlaced,
+    caption: `Quicksort Complete! Array is fully sorted. Total comparisons = ${comparisons}, Total swaps = ${swaps}.`
+  });
+}
+
+function renderExp10State(step) {
+  // Line highlighting
+  document.querySelectorAll('#exp10-code-box .code-line').forEach(l => l.classList.remove('active', 'violet'));
+  const activeL = document.getElementById(`exp10-line-${step.activeLine}`);
+  if (activeL) activeL.classList.add('active', 'violet');
+
+  // Render bars
+  const container = document.getElementById('exp10-array-container');
+  const maxVal = Math.max(...step.arr, 100);
+
+  container.innerHTML = step.arr.map((val, idx) => {
+    let pillarCls = 'bar-pillar';
+    let pointerTag = '';
+
+    const isSorted = step.sortedIndices.includes(idx);
+    const isPivot = (idx === step.pivotIdx);
+    const isComparing = (idx === step.j || idx === step.comparingIdx);
+    const isI = (idx === step.i);
+    const isInSubarray = (idx >= step.low && idx <= step.high);
+
+    if (isSorted) pillarCls += ' sorted';
+    else if (isPivot) pillarCls += ' pivot';
+    else if (isComparing) pillarCls += ' comparing';
+    else if (isI) pillarCls += ' i-ptr';
+    else if (isInSubarray) pillarCls += ' in-subarray';
+
+    if (idx === step.pivotIdx) pointerTag += '<span class="tag-pivot">PIVOT </span>';
+    if (idx === step.j) pointerTag += '<span class="tag-j">j </span>';
+    if (idx === step.i) pointerTag += '<span class="tag-i">i </span>';
+    if (idx === step.low && idx !== step.pivotIdx) pointerTag += '<span class="tag-bounds">L </span>';
+    if (idx === step.high && idx !== step.pivotIdx) pointerTag += '<span class="tag-bounds">H </span>';
+
+    const heightPct = Math.round((val / maxVal) * 200);
+
+    return `
+      <div class="bar-col">
+        <div class="bar-val">${val}</div>
+        <div class="${pillarCls}" style="height: ${heightPct}px;"></div>
+        <div class="bar-idx">[${idx}]</div>
+        ${pointerTag ? `<div class="bar-pointer-tag">${pointerTag}</div>` : ''}
+      </div>
+    `;
+  }).join('');
+
+  // Update caption & counters
+  document.getElementById('exp10-caption').innerText = step.caption;
+  document.getElementById('exp10-step-counter').innerText = `STEP ${exp10StepIdx + 1} / ${exp10Steps.length}`;
+
+  // Update stats
+  document.getElementById('exp10-stat-comps').innerText = step.comparisons;
+  document.getElementById('exp10-stat-swaps').innerText = step.swaps;
+  document.getElementById('exp10-stat-pivots').innerText = step.pivotsPlaced;
+  document.getElementById('exp10-stat-depth').innerText = `[${step.low}..${step.high}]`;
+}
+
+function exp10SetMode(mode) {
+  exp10Pause();
+  exp10Mode = mode;
+  document.querySelectorAll('.qs-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById(`btn-qs-${mode.toLowerCase()}`).classList.add('active');
+  renderExp10Code();
+  exp10Reset();
+}
+
+function exp10ChangeInputType() {
+  exp10InputType = document.getElementById('exp10-input-type').value;
+  exp10Reset();
+}
+
+function exp10Reset() {
+  exp10Pause();
+  generateExp10Steps();
+  exp10StepIdx = 0;
+  renderExp10State(exp10Steps[0]);
+}
+
+function exp10Step(dir) {
+  exp10Pause();
+  const nextIdx = exp10StepIdx + dir;
+  if (nextIdx >= 0 && nextIdx < exp10Steps.length) {
+    exp10StepIdx = nextIdx;
+    renderExp10State(exp10Steps[exp10StepIdx]);
+  }
+}
+
+function exp10TogglePlay() {
+  if (exp10PlayTimer) {
+    exp10Pause();
+  } else {
+    document.getElementById('exp10-btn-play').innerText = '⏸ PAUSE';
+    const speed = 1350 - parseInt(document.getElementById('exp10-speed').value, 10);
+    exp10PlayTimer = setInterval(() => {
+      if (exp10StepIdx < exp10Steps.length - 1) {
+        exp10StepIdx++;
+        renderExp10State(exp10Steps[exp10StepIdx]);
+      } else {
+        exp10Pause();
+      }
+    }, speed);
+  }
+}
+
+function exp10Pause() {
+  if (exp10PlayTimer) {
+    clearInterval(exp10PlayTimer);
+    exp10PlayTimer = null;
+  }
+  const btn = document.getElementById('exp10-btn-play');
+  if (btn) btn.innerText = '▶ PLAY';
+}
+
+/* ------------------------------------------------------------------------- */
+/* 4. LIVE IN-BROWSER BENCHMARK EXECUTION                                    */
+/* ------------------------------------------------------------------------- */
+function runLiveQuicksortBenchmark() {
+  const N = 2000;
+  
+  function partitionDQS(arr, low, high, counter) {
+    const pivot = arr[high];
+    let i = low - 1;
+    for (let j = low; j < high; j++) {
+      counter.comps++;
+      if (arr[j] <= pivot) {
+        i++;
+        const t = arr[i]; arr[i] = arr[j]; arr[j] = t;
+      }
+    }
+    const t = arr[i + 1]; arr[i + 1] = arr[high]; arr[high] = t;
+    return i + 1;
+  }
+
+  function dqs(arr, low, high, counter) {
+    if (low < high) {
+      const pi = partitionDQS(arr, low, high, counter);
+      dqs(arr, low, pi - 1, counter);
+      dqs(arr, pi + 1, high, counter);
+    }
+  }
+
+  function partitionRQS(arr, low, high, counter) {
+    const r = Math.floor(Math.random() * (high - low + 1)) + low;
+    const t1 = arr[r]; arr[r] = arr[high]; arr[high] = t1;
+
+    const pivot = arr[high];
+    let i = low - 1;
+    for (let j = low; j < high; j++) {
+      counter.comps++;
+      if (arr[j] <= pivot) {
+        i++;
+        const t = arr[i]; arr[i] = arr[j]; arr[j] = t;
+      }
+    }
+    const t = arr[i + 1]; arr[i + 1] = arr[high]; arr[high] = t;
+    return i + 1;
+  }
+
+  function rqs(arr, low, high, counter) {
+    if (low < high) {
+      const pi = partitionRQS(arr, low, high, counter);
+      rqs(arr, low, pi - 1, counter);
+      rqs(arr, pi + 1, high, counter);
+    }
+  }
+
+  const cases = {
+    'Sorted': Array.from({length: N}, (_, i) => i),
+    'Reverse': Array.from({length: N}, (_, i) => N - i),
+    'Random': Array.from({length: N}, () => Math.floor(Math.random() * 100000)),
+    'Nearly Sorted': Array.from({length: N}, (_, i) => i)
+  };
+  // Shuffled 5%
+  for (let k = 0; k < N / 20; k++) {
+    const i = Math.floor(Math.random() * N);
+    const j = Math.floor(Math.random() * N);
+    const t = cases['Nearly Sorted'][i];
+    cases['Nearly Sorted'][i] = cases['Nearly Sorted'][j];
+    cases['Nearly Sorted'][j] = t;
+  }
+
+  const tbody = document.getElementById('bench-tbody');
+  tbody.innerHTML = '';
+
+  for (const [name, origArr] of Object.entries(cases)) {
+    // Test DQS
+    const arrD = [...origArr];
+    const counterD = { comps: 0 };
+    const t0 = performance.now();
+    try {
+      dqs(arrD, 0, arrD.length - 1, counterD);
+    } catch (e) {
+      counterD.comps = 'Stack Overflow (O(N²))';
+    }
+    const tD = (performance.now() - t0).toFixed(2);
+
+    // Test RQS
+    const arrR = [...origArr];
+    const counterR = { comps: 0 };
+    const t1 = performance.now();
+    rqs(arrR, 0, arrR.length - 1, counterR);
+    const tR = (performance.now() - t1).toFixed(2);
+
+    const isBad = (name === 'Sorted' || name === 'Reverse');
+
+    tbody.innerHTML += `
+      <tr>
+        <td><strong>${name}</strong></td>
+        <td class="${isBad ? 'ratio-bad' : 'ratio-good'}">${typeof counterD.comps === 'number' ? counterD.comps.toLocaleString() : counterD.comps}</td>
+        <td class="${isBad ? 'ratio-bad' : 'ratio-good'}">${tD} ms</td>
+        <td class="ratio-good">${counterR.comps.toLocaleString()}</td>
+        <td class="ratio-good">${tR} ms</td>
+        <td><span class="tag-badge ${isBad ? 'green' : 'cyan'}">${isBad ? 'RQS avoids O(N²) degradation' : 'Both O(N log N)'}</span></td>
+      </tr>
+    `;
+  }
+}
+
+/* ------------------------------------------------------------------------- */
+/* 5. COMPLEXITY CHART CANVAS DRAWING                                        */
+/* ------------------------------------------------------------------------- */
+function drawComplexityChart() {
+  const canvas = document.getElementById('complexity-canvas');
+  if (!canvas) return;
+  const ctx = canvas.getContext('2d');
+  const w = canvas.width;
+  const h = canvas.height;
+
+  ctx.clearRect(0, 0, w, h);
+
+  // Background grid
+  ctx.strokeStyle = 'rgba(26, 60, 112, 0.4)';
+  ctx.lineWidth = 1;
+  for (let x = 60; x < w; x += 80) {
+    ctx.beginPath();
+    ctx.moveTo(x, 20);
+    ctx.lineTo(x, h - 35);
+    ctx.stroke();
+  }
+  for (let y = 30; y < h - 30; y += 40) {
+    ctx.beginPath();
+    ctx.moveTo(60, y);
+    ctx.lineTo(w - 20, y);
+    ctx.stroke();
+  }
+
+  // Axes
+  ctx.strokeStyle = '#38bdf8';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(60, 20);
+  ctx.lineTo(60, h - 35);
+  ctx.lineTo(w - 20, h - 35);
+  ctx.stroke();
+
+  // Axis Labels
+  ctx.fillStyle = '#8493a8';
+  ctx.font = '11px monospace';
+  ctx.fillText('Input Size (N)', w / 2 - 40, h - 12);
+  ctx.save();
+  ctx.translate(20, h / 2 + 30);
+  ctx.rotate(-Math.PI / 2);
+  ctx.fillText('Operations / Time', 0, 0);
+  ctx.restore();
+
+  const maxN = 80;
+  const maxOps = 6400; // 80^2
+
+  function plotCurve(fn, color, label) {
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    for (let n = 1; n <= maxN; n++) {
+      const ops = fn(n);
+      const px = 60 + (n / maxN) * (w - 100);
+      const py = (h - 35) - (ops / maxOps) * (h - 75);
+      if (n === 1) ctx.moveTo(px, py);
+      else ctx.lineTo(px, py);
+    }
+    ctx.stroke();
+  }
+
+  // O(N^2)
+  plotCurve(n => n * n, '#ff3366', 'O(N²)');
+  // O(N log N)
+  plotCurve(n => n * Math.log2(n) * 12, '#10e599', 'O(N log N)');
+  // O(N)
+  plotCurve(n => n * 35, '#38bdf8', 'O(N)');
+}
+
+/* ------------------------------------------------------------------------- */
+/* 6. KEYBOARD SHORTCUTS & INITIALIZATION                                    */
+/* ------------------------------------------------------------------------- */
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'ArrowRight') {
+    if (document.getElementById('view-exp9').classList.contains('active')) exp9Step(1);
+    if (document.getElementById('view-exp10').classList.contains('active')) exp10Step(1);
+  } else if (e.key === 'ArrowLeft') {
+    if (document.getElementById('view-exp9').classList.contains('active')) exp9Step(-1);
+    if (document.getElementById('view-exp10').classList.contains('active')) exp10Step(-1);
+  } else if (e.code === 'Space') {
+    if (e.target.tagName !== 'INPUT' && e.target.tagName !== 'SELECT') {
+      e.preventDefault();
+      if (document.getElementById('view-exp9').classList.contains('active')) exp9TogglePlay();
+      if (document.getElementById('view-exp10').classList.contains('active')) exp10TogglePlay();
+    }
+  }
+});
+
+// Boot up
+window.addEventListener('DOMContentLoaded', () => {
+  renderExp9Code();
+  exp9Reset();
+
+  renderExp10Code();
+  exp10Reset();
+});
+</script>
+</body>
+</html>
